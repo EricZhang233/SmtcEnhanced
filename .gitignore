@@ -1,0 +1,12 @@
+/.vs/
+/bin/
+/obj/
+/output/
+/.embedded/
+/Playhead.dll
+/Playhead.download.nupkg
+/WsaAndroidMedia.dex
+/SmtcEnhanced.exe
+*.user
+*.suo
+*.log

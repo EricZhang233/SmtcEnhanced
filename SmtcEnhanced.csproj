@@ -1,0 +1,161 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <OutputType>WinExe</OutputType>
+    <PlatformTarget>x64</PlatformTarget>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <ApplicationIcon>ico.ico</ApplicationIcon>
+    <WinMetadata>$(WINDIR)\System32\WinMetadata</WinMetadata>
+    <FrameworkRuntime>$(WINDIR)\Microsoft.NET\Framework64\v4.0.30319</FrameworkRuntime>
+    <WindowsSdkMetadata>$(MSBuildProgramFiles32)\Windows Kits\10\UnionMetadata\10.0.26100.0\Windows.winmd</WindowsSdkMetadata>
+    <UseSystemWinMetadata Condition="Exists('$(WinMetadata)\Windows.Foundation.winmd') and Exists('$(WinMetadata)\Windows.Media.winmd') and Exists('$(WinMetadata)\Windows.Storage.winmd')">true</UseSystemWinMetadata>
+    <BridgeVersion>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)\Version.cs')), '(?&lt;=Version = ")[0-9]+\.[0-9]+\.[0-9]+(?=";)').Value)</BridgeVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Remove="installer/**/*.cs" />
+    <PackageReference Include="Playhead" Version="[1.0.4]" GeneratePathProperty="true" ExcludeAssets="all" />
+    <Reference Include="Playhead" HintPath="$(PkgPlayhead)\lib\net48\Playhead.dll" Private="false" />
+    <Reference Include="System.Drawing;System.Numerics;System.Security;System.Web.Extensions;System.Windows.Forms" />
+    <Reference Include="System.Runtime;System.Runtime.WindowsRuntime;System.Runtime.InteropServices.WindowsRuntime">
+      <HintPath>$(FrameworkRuntime)\%(Identity).dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Windows.Foundation;Windows.Media;Windows.Storage" Condition="'$(UseSystemWinMetadata)' == 'true'">
+      <HintPath>$(WinMetadata)\%(Identity).winmd</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Windows" HintPath="$(WindowsSdkMetadata)" Private="false" Condition="'$(UseSystemWinMetadata)' != 'true'" />
+    <EmbeddedResource Include="LICENSE" LogicalName="LICENSE" />
+    <EmbeddedResource Include="LICENSE.Playhead" LogicalName="LICENSE.Playhead" />
+    <EmbeddedResource Include="ico.png" LogicalName="AppIcon.png" />
+    <UpToDateCheckInput Include="WsaAndroidMedia.java" />
+  </ItemGroup>
+
+  <UsingTask TaskName="PackBridgeResources" TaskFactory="RoslynCodeTaskFactory"
+             AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+    <Task>
+      <Code Type="Class" Language="cs"><![CDATA[
+using System;
+using System.ComponentModel;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using Microsoft.Build.Framework;
+using Microsoft.Build.Utilities;
+
+public sealed class PackBridgeResources : Task
+{
+    private const uint Lzms = 5;
+
+    [Required] public ITaskItem[] Resources { get; set; }
+    [Required] public string Destination { get; set; }
+
+    [DllImport("cabinet.dll", SetLastError = true)]
+    private static extern bool CreateCompressor(uint algorithm, IntPtr allocation, out IntPtr handle);
+
+    [DllImport("cabinet.dll", SetLastError = true)]
+    private static extern bool Compress(IntPtr handle, byte[] input, UIntPtr inputSize,
+        byte[] output, UIntPtr capacity, out UIntPtr length);
+
+    [DllImport("cabinet.dll")]
+    private static extern bool CloseCompressor(IntPtr handle);
+
+    public override bool Execute()
+    {
+        if (!CreateCompressor(Lzms, IntPtr.Zero, out var compressor))
+            throw new Win32Exception(Marshal.GetLastWin32Error());
+
+        try {
+            using (var sha256 = SHA256.Create()) {
+                foreach (var resource in Resources) {
+                    var input = File.ReadAllBytes(resource.GetMetadata("FullPath"));
+                    var compressed = new byte[input.Length * 2 + 4096];
+                    if (!Compress(compressor, input, (UIntPtr)(uint)input.Length, compressed,
+                        (UIntPtr)(uint)compressed.Length, out var size))
+                        throw new Win32Exception(Marshal.GetLastWin32Error());
+
+                    var path = Path.Combine(Destination, resource.GetMetadata("ResourceName"));
+                    using (var file = File.Create(path + ".lzms"))
+                    using (var writer = new BinaryWriter(file)) {
+                        writer.Write(input.Length);
+                        writer.Write(compressed, 0, checked((int)size.ToUInt32()));
+                    }
+                    File.WriteAllBytes(path + ".sha256", sha256.ComputeHash(input));
+                }
+            }
+        } finally {
+            CloseCompressor(compressor);
+        }
+        return true;
+    }
+}
+      ]]></Code>
+    </Task>
+  </UsingTask>
+
+  <Target Name="ResolveAndroidBuildInputs">
+    <PropertyGroup>
+      <AndroidSdkDirectory Condition="'$(AndroidSdkDirectory)' == ''">$(ANDROID_HOME)</AndroidSdkDirectory>
+      <AndroidSdkDirectory Condition="'$(AndroidSdkDirectory)' == ''">$(ANDROID_SDK_ROOT)</AndroidSdkDirectory>
+      <JavaHome Condition="'$(JavaHome)' == ''">$(JAVA_HOME_17_X64)</JavaHome>
+      <JavaHome Condition="'$(JavaHome)' == ''">$(JAVA_HOME)</JavaHome>
+      <Javac>$(JavaHome)\bin\javac.exe</Javac>
+      <Java>$(JavaHome)\bin\java.exe</Java>
+      <AndroidApiJar>$(AndroidSdkDirectory)\platforms\android-35\android.jar</AndroidApiJar>
+      <D8Jar>$(AndroidSdkDirectory)\build-tools\36.0.0\lib\d8.jar</D8Jar>
+      <AndroidIntermediate>$(IntermediateOutputPath)android\</AndroidIntermediate>
+      <AndroidHelperDex>$(AndroidIntermediate)WsaAndroidMedia.dex</AndroidHelperDex>
+    </PropertyGroup>
+    <Error Condition="!Exists('$(Javac)') or !Exists('$(Java)')" Text="Set JAVA_HOME to an installed JDK 17 or newer." />
+    <Error Condition="!Exists('$(AndroidApiJar)') or !Exists('$(D8Jar)')" Text="Set ANDROID_HOME to an Android SDK with platform android-35 and Build Tools 36.0.0." />
+  </Target>
+
+  <Target Name="BuildAndroidHelper" DependsOnTargets="ResolveAndroidBuildInputs"
+          Inputs="$(MSBuildProjectFullPath);WsaAndroidMedia.java;$(AndroidApiJar);$(D8Jar);$(Java);$(Javac)"
+          Outputs="$(AndroidHelperDex)">
+    <PropertyGroup>
+      <AndroidClasses>$(AndroidIntermediate)classes</AndroidClasses>
+      <AndroidDexStaging>$(AndroidIntermediate)dex</AndroidDexStaging>
+    </PropertyGroup>
+    <MakeDir Directories="$(AndroidClasses);$(AndroidDexStaging)" />
+    <ItemGroup>
+      <PreviousAndroidOutputs Include="$(AndroidClasses)\**\*.class;$(AndroidDexStaging)\*.dex" />
+    </ItemGroup>
+    <Delete Files="@(PreviousAndroidOutputs)" />
+    <Message Text="Compiling WsaAndroidMedia.java to DEX." Importance="high" />
+    <Exec Command="&quot;$(Javac)&quot; --release 8 -classpath &quot;$(AndroidApiJar)&quot; -d &quot;$(AndroidClasses)&quot; WsaAndroidMedia.java" />
+    <ItemGroup>
+      <AndroidClass Include="$(AndroidClasses)\**\*.class" />
+    </ItemGroup>
+    <Exec Command="&quot;$(Java)&quot; -cp &quot;$(D8Jar)&quot; com.android.tools.r8.D8 --min-api 31 --lib &quot;$(AndroidApiJar)&quot; --output &quot;$(AndroidDexStaging)&quot; @(AndroidClass->'&quot;%(FullPath)&quot;', ' ')" />
+    <Error Condition="Exists('$(AndroidDexStaging)\classes2.dex')" Text="The Android helper must fit in one DEX file." />
+    <Copy SourceFiles="$(AndroidDexStaging)\classes.dex" DestinationFiles="$(AndroidHelperDex)" />
+  </Target>
+
+  <Target Name="PrepareBridgeInputs" BeforeTargets="PrepareForBuild" DependsOnTargets="BuildAndroidHelper"
+          Condition="'$(DesignTimeBuild)' != 'true'">
+    <Error Condition="'$(BridgeVersion)' == ''" Text="Version.cs must define a three-part version." />
+    <Error Condition="'$(UseSystemWinMetadata)' != 'true' and !Exists('$(WindowsSdkMetadata)')" Text="Windows Runtime metadata was not found. Install Windows SDK 10.0.26100.0 or set WindowsSdkMetadata." />
+
+    <PropertyGroup>
+      <ApplicationManifest>$(IntermediateOutputPath)bridge.manifest</ApplicationManifest>
+      <PackedResourceDirectory>$(IntermediateOutputPath)bridge-resources\</PackedResourceDirectory>
+    </PropertyGroup>
+    <MakeDir Directories="$(PackedResourceDirectory)" />
+    <Copy SourceFiles="app.manifest" DestinationFiles="$(ApplicationManifest)" />
+    <XmlPoke XmlInputPath="$(ApplicationManifest)"
+             Query="/*[local-name()='assembly']/*[local-name()='assemblyIdentity']/@version"
+             Value="$(BridgeVersion).0" />
+    <ItemGroup>
+      <ResourceToPack Include="$(AndroidHelperDex)" ResourceName="WsaAndroidMedia.dex" />
+      <ResourceToPack Include="$(PkgPlayhead)\lib\net48\Playhead.dll" ResourceName="Playhead.dll" />
+    </ItemGroup>
+    <PackBridgeResources Resources="@(ResourceToPack)" Destination="$(PackedResourceDirectory)" />
+    <ItemGroup>
+      <PackedResource Include="@(ResourceToPack->'$(PackedResourceDirectory)%(ResourceName).lzms');@(ResourceToPack->'$(PackedResourceDirectory)%(ResourceName).sha256')" />
+      <EmbeddedResource Include="@(PackedResource)" LogicalName="%(PackedResource.Filename)%(PackedResource.Extension)" />
+      <FileWrites Include="$(ApplicationManifest);@(PackedResource);$(AndroidIntermediate)**\*" />
+    </ItemGroup>
+  </Target>
+</Project>

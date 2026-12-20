@@ -1,0 +1,220 @@
+# EricSoftInstaller 安装配置
+# 直接编辑本文件。先填写三个必填项，其余字段按需配置。
+# 可选项留空或格式无效时使用默认行为，缺失的可选素材和文案会跳过。
+# YAML 用两个空格缩进。布尔值填写不带引号的 true 或 false，空列表写 []。
+# Windows 路径建议用单引号，反斜杠会按原样读取。多行文本可用 |-。
+# icon、homeFile、eulaFile 和 customFile 的路径以本文件所在目录为基准。
+
+# ── 安装必填 ───────────────────────────────────────────────────
+productName: SmtcEnhanced
+productId: SmtcEnhanced
+mainExecutable: SmtcEnhanced.exe
+version:
+  file: ../Version.cs
+
+# ── 安装信息与路径 ─────────────────────────────────────────────
+publisher: EricSoft
+architecture: x64 # Setup 和卸载器的目标架构，接受 x64、x86 或 arm64，默认 x64。应用载荷应适用于该架构。
+showHomeIcon: true # 是否在 Setup 首页标题右侧绘制配置的 ICO，默认开启。
+installDirectoryName: SmtcEnhanced
+# 完整默认路径和末级名称已匹配的路径直接使用。
+appendInstallDirectoryName: true # 为手选或传入的安装、解压路径补上 installDirectoryName，默认开启。设为 false 时使用指定路径。
+defaultInstallSubdirectory: '{UserPrograms}\{publisher}\{productName}'
+dataLocations:
+  - type: registry
+    path: 'HKCU\Software\EricSoft\SmtcEnhanced'
+tempSubdirectory: '{publisher}\{productName}'
+uninstallerName: Uninstall.exe # 安装目录中的 .exe 文件名，须与主程序名称不同，默认 Uninstall.exe。
+defaultKeepData: false
+
+# ── 快捷方式与关停 ─────────────────────────────────────────────
+shortcutName: '' # 桌面和开始菜单快捷方式的名称，不带 .lnk，默认取 productName。
+appUserModelId: '' # 写入快捷方式的 Windows Shell 应用标识，不含空白且最多 128 字符，默认取 productId。
+defaultDesktopShortcut: false # 首次安装的桌面快捷方式默认值。静默安装可用 --desktop 或 --no-desktop 覆盖。
+defaultStartMenuShortcut: true # 首次安装的开始菜单快捷方式初始值。图形界面可切换，静默安装可用 --start-menu 或 --no-start-menu 覆盖。升级沿用已登记的选择。
+startupScope: user
+startupMode: checked
+startupExecutable: '{installDir}\SmtcEnhanced.exe'
+startupArguments: []
+companionExecutables: [] # 安装或卸载时要等待退出的辅助程序。填写载荷根部的 .exe 文件名列表，打包时检查这些文件是否存在。
+shutdownPipeName: '' # 可选的主程序关停管道名。只填名称，不带 \\.\pipe\ 前缀。留空时使用窗口关闭消息请求主程序退出。
+shutdownPipeCommand: 'EXIT' # 发往关停管道的 UTF-8 字符串。默认 EXIT，发送时不附带换行。
+
+# ── 载荷 ────────────────────────────────────────────────────────
+protectedPaths: [] # 安装根部需要保留的文件或目录名列表。载荷不得含有这些名称，也不得使用安装器保留名称。
+requiredPayloadFiles: ['SmtcEnhancedQuickSettings.dll'] # 额外的必需文件列表，路径相对于载荷根目录。
+excludedPayloadPatterns: ['*.pdb', '*.log', '*.bak'] # PowerShell 通配符列表，匹配载荷路径或路径分段。匹配项会使构建失败，[] 可关闭此项检查。
+
+# ── 安装模式与升级 ─────────────────────────────────────────────
+allowExtract: false
+allowSameVersion: true # 是否允许同版本覆盖安装，默认允许。1.2.3 与 1.2.3.0 视为同版本。
+allowDowngrade: false # 是否允许较低版本覆盖已登记的较高版本，默认禁止。
+
+# ── 可选页面 ───────────────────────────────────────────────────
+# 页面直接编译进 Setup。包含 InstallerPage.h，定义对应的入口。
+icon: ../ico.ico
+homeFile: '' # 定义 setup::DrawHomePage 的 .cpp，相对于本配置。只绘制首页标题和版本下方，留空时显示默认首页文案。
+# EULA 和 Custom 提供 draw、canContinue，以及可选的 onContinue 和 title。
+eulaFile: '' # 定义 setup::EulaPage 的 .cpp，相对于本配置。图形安装、升级或解压的第二页。留空跳过。
+customFile: '' # 定义 setup::CustomPage 的 .cpp，相对于本配置。从成功结果页点击「下一步」进入。留空跳过。
+showCustomAfterExtract: false # 是否在图形解压成功后提供 Custom 页。默认关闭，开启时须同时配置 customFile。
+
+# ── 中英文文案 ─────────────────────────────────────────────────
+# Setup 和卸载器按 Windows 界面语言匹配完整语言、同语种，再回退到 en。
+# 保留键名，按需编辑右侧文案。支持 {product} 和 {publisher} 替换。
+# 选中的语言块内，字段留空、缺失或无效时隐藏对应文案。
+text:
+  zh-CN:
+    Installer_Title: "安装 {product}"
+    Installer_WindowTitle: "{product} 安装器"
+    Installer_UninstallWindowTitle: "{product} 卸载器"
+    Installer_WelcomeBody: "选择操作以继续。"
+    Installer_RegisteredBody: "检测到已注册安装，可直接升级。"
+    Installer_UpgradeTitle: "升级 {product}"
+    Installer_Upgrade: "升级"
+    Installer_BeginUpgrade: "开始升级"
+    Installer_Upgrading: "正在升级，请稍候……"
+    Installer_Upgraded: "升级完成。"
+    Installer_SameVersionBlocked: "此版本已安装，当前安装包不允许同版本重装。"
+    Installer_DowngradeBlocked: "已安装的版本较新，当前安装包不允许降级。"
+    Installer_InstalledVersion: "已安装版本"
+    Installer_Publisher: "发布者"
+    Installer_Installing: "正在安装，请稍候……"
+    Installer_Extracting: "正在解压，请稍候……"
+    Installer_Uninstalling: "正在卸载，请稍候……"
+    Installer_Cancelled: "操作已取消。"
+    Installer_Choose: "选择路径与选项"
+    Installer_Overview: "确认操作"
+    Installer_Ready: "准备就绪。"
+    Installer_Complete: "操作完成"
+    Installer_FailedTitle: "操作未完成"
+    Installer_ExtractDirectory: "解压路径"
+    Installer_Extract: "解压"
+    Installer_ExtractDisabled: "此安装包仅支持安装和升级。"
+    Installer_ExtractOnly: "仅解压应用文件，不添加快捷方式、不注册系统，也不生成卸载器。"
+    Installer_Extracted: "解压完成。您可以打开解压目录。"
+    Installer_ExtractInstalled: "目标是已有安装目录，请选择其他解压目录。"
+    Installer_DirectoryOccupied: "目标目录中已有与安装包同名的文件，请选择其他目录。"
+    Installer_BeginInstall: "开始安装"
+    Installer_BeginExtract: "开始解压"
+    Installer_Version: "版本"
+    Installer_Back: "上一步"
+    Installer_Next: "下一步"
+    Installer_Browse: "浏览…"
+    Installer_Close: "关闭"
+    Installer_OpenDirectory: "打开路径"
+    Installer_OpenApplication: "打开应用"
+    Installer_CancelConfirm: "确定取消并退出吗？本次操作的临时文件将被清理。"
+    Installer_Cancelling: "正在取消并清理，请稍候……"
+    Installer_UninstallTitle: "卸载 {product}"
+    Installer_Description: "选择安装目录和快捷方式。安装将登记到当前用户的已安装应用中。"
+    Installer_MachineDescription: "选择安装目录和共享快捷方式。此安装适用于本机所有用户，需要管理员权限。"
+    Installer_RetainData: "保留数据"
+    Installer_UninstallDescription: "卸载 {product} 及已登记快捷方式，可在确认页选择是否保留数据。"
+    Installer_DataDirectory: "应用数据位置"
+    Installer_UninstallDataUnsafe: "有应用数据路径与安装目录重叠、类型不符或指向重解析点。请选择保留数据后重试。"
+    Installer_UninstallDataRequired: "静默卸载必须指定 --keep-data 或 --remove-data。"
+    Installer_Directory: "安装目录"
+    Installer_Desktop: "创建桌面快捷方式"
+    Installer_LoginStartup: "登录 Windows 时启动"
+    Installer_StartupConflict: "此登录自启名称已被其他程序使用。"
+    Installer_StartupHelp: "--startup / --no-startup  设置是否登录时启动。"
+    Installer_StartupRequiredHelp: "--startup  登录时启动，此安装包要求开启。"
+    Installer_WillCreateDesktop: "将创建桌面快捷方式。"
+    Installer_WillCreateStartMenu: "将创建开始菜单快捷方式。"
+    Installer_WillSkipStartMenu: "将跳过开始菜单快捷方式。"
+    Installer_StartMenu: "创建开始菜单快捷方式"
+    Installer_Install: "安装"
+    Installer_Uninstall: "卸载"
+    Installer_Cancel: "取消"
+    Installer_Installed: "安装完成。"
+    Installer_Uninstalled: "卸载完成，应用数据已删除。"
+    Installer_UninstalledRetained: "卸载完成，应用数据已保留。"
+    Installer_RetainedDataLocation: "数据保留位置"
+    Installer_Failed: "操作未完成，详细信息已写入临时目录中的安装日志。"
+    Installer_VerificationFailed: "安装包的 SHA-256 校验失败，安装已停止。"
+    Installer_InvalidDirectory: "请选择有效的应用专用安装目录。"
+    Installer_DirectoryNotWritable: "目标目录仍不可写，请检查目录权限或选择其他位置。"
+    Installer_AlreadyInstalled: "已在其他目录安装，请先卸载原有安装，或选择原安装目录。"
+    Installer_InvalidArguments: "安装器参数无效，请使用 --help 查看帮助。"
+    Installer_CloseApplication: "请先完全退出 {product}，再重试。"
+    Installer_Help: "{product} 安装器\n--directory <路径>  指定目标目录。\n--quiet  静默执行。\n--update  升级已登记安装。\n--sha256 <摘要>  执行前复核 Setup EXE 的 SHA-256。\n--desktop / --no-desktop  设置是否创建桌面快捷方式。\n--start-menu / --no-start-menu  设置是否创建开始菜单快捷方式。\n--help  显示帮助。"
+    Installer_ExtractHelp: "--extract  只解压，不登记应用。"
+    Installer_UninstallHelp: "{product} 卸载器\n--quiet  静默执行，须指定一个数据选项。\n--keep-data  保留应用的注册表设置。\n--remove-data  删除应用的注册表设置。\n--help  显示帮助。"
+  en:
+    Installer_Title: "Install {product}"
+    Installer_WindowTitle: "{product} Setup"
+    Installer_UninstallWindowTitle: "{product} Uninstaller"
+    Installer_WelcomeBody: "Choose an action to continue."
+    Installer_RegisteredBody: "A registered installation was found. You can upgrade it directly."
+    Installer_UpgradeTitle: "Upgrade {product}"
+    Installer_Upgrade: "Upgrade"
+    Installer_BeginUpgrade: "Upgrade"
+    Installer_Upgrading: "Upgrading, please wait…"
+    Installer_Upgraded: "Upgrade completed."
+    Installer_SameVersionBlocked: "This version is already installed. This package does not allow reinstalling it."
+    Installer_DowngradeBlocked: "A newer version is already installed. This package does not allow downgrading."
+    Installer_InstalledVersion: "Installed version"
+    Installer_Publisher: "Publisher"
+    Installer_Installing: "Installing, please wait…"
+    Installer_Extracting: "Extracting, please wait…"
+    Installer_Uninstalling: "Uninstalling, please wait…"
+    Installer_Cancelled: "Operation cancelled."
+    Installer_Choose: "Choose directory and options"
+    Installer_Overview: "Review your choices"
+    Installer_Ready: "Ready."
+    Installer_Complete: "Operation completed"
+    Installer_FailedTitle: "Operation not completed"
+    Installer_ExtractDirectory: "Extraction directory"
+    Installer_Extract: "Extract"
+    Installer_ExtractDisabled: "This package supports installation and upgrades only."
+    Installer_ExtractOnly: "Only application files will be extracted. No shortcuts, system registration or uninstaller will be created."
+    Installer_Extracted: "Extraction completed. You can open the extraction directory."
+    Installer_ExtractInstalled: "The destination contains an installation. Choose another extraction directory."
+    Installer_DirectoryOccupied: "The destination already has files with the same names as the package. Choose another directory."
+    Installer_BeginInstall: "Install"
+    Installer_BeginExtract: "Extract"
+    Installer_Version: "Version"
+    Installer_Back: "Back"
+    Installer_Next: "Next"
+    Installer_Browse: "Browse…"
+    Installer_Close: "Close"
+    Installer_OpenDirectory: "Open directory"
+    Installer_OpenApplication: "Open application"
+    Installer_CancelConfirm: "Cancel and exit? Temporary files from this operation will be cleaned up."
+    Installer_Cancelling: "Cancelling and cleaning up, please wait…"
+    Installer_UninstallTitle: "Uninstall {product}"
+    Installer_Description: "Choose the installation directory and shortcuts. The application is registered for the current user."
+    Installer_MachineDescription: "Choose the installation directory and shared shortcuts. Installation applies to all users and requires administrator permission."
+    Installer_RetainData: "Keep data"
+    Installer_UninstallDescription: "Remove {product} and its registered shortcuts. Choose whether to keep data on the confirmation page."
+    Installer_DataDirectory: "Application data locations"
+    Installer_UninstallDataUnsafe: "An application data path overlaps the installation, has the wrong type, or is redirected. Select Keep data to continue."
+    Installer_UninstallDataRequired: "Silent uninstallation requires --keep-data or --remove-data."
+    Installer_Directory: "Installation directory"
+    Installer_Desktop: "Create a desktop shortcut"
+    Installer_LoginStartup: "Start when I sign in to Windows"
+    Installer_StartupConflict: "Another program is using this login startup name."
+    Installer_StartupHelp: "--startup / --no-startup  Set whether the program starts at sign-in."
+    Installer_StartupRequiredHelp: "--startup  Start at sign-in. This package requires the option."
+    Installer_WillCreateDesktop: "A desktop shortcut will be created."
+    Installer_WillCreateStartMenu: "A Start menu shortcut will be created."
+    Installer_WillSkipStartMenu: "The Start menu shortcut will be skipped."
+    Installer_StartMenu: "Create a Start menu shortcut"
+    Installer_Install: "Install"
+    Installer_Uninstall: "Uninstall"
+    Installer_Cancel: "Cancel"
+    Installer_Installed: "Installation completed."
+    Installer_Uninstalled: "Uninstallation completed. Application data has been removed."
+    Installer_UninstalledRetained: "Uninstallation completed. Application data has been retained."
+    Installer_RetainedDataLocation: "Retained data location"
+    Installer_Failed: "The operation could not be completed. Details were written to the setup log in the temporary directory."
+    Installer_VerificationFailed: "SHA-256 verification failed. Setup stopped before installation."
+    Installer_InvalidDirectory: "Choose a valid directory dedicated to this application."
+    Installer_DirectoryNotWritable: "The target directory is still not writable. Check its permissions or choose another location."
+    Installer_AlreadyInstalled: "The application is installed elsewhere. Uninstall it first or choose its existing directory."
+    Installer_InvalidArguments: "Invalid installer arguments. Use --help for usage."
+    Installer_CloseApplication: "Exit {product} completely, then try again."
+    Installer_Help: "{product} installer\n--directory <path>  Set the destination directory.\n--quiet  Run silently.\n--update  Upgrade a registered installation.\n--sha256 <digest>  Verify the Setup EXE before applying the package.\n--desktop / --no-desktop  Set the desktop shortcut choice.\n--start-menu / --no-start-menu  Set the Start menu shortcut choice.\n--help  Show help."
+    Installer_ExtractHelp: "--extract  Extract without registering the application."
+    Installer_UninstallHelp: "{product} uninstaller\n--quiet  Run silently. Requires one data option.\n--keep-data  Keep the application's registry settings.\n--remove-data  Remove the application's registry settings.\n--help  Show help."

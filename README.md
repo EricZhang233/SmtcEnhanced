@@ -13,6 +13,12 @@ SmtcEnhanced 在一个 Windows 后台进程中桥接 Android 和 AirPlay 媒体�
 
 按 `Win+A` 打开快速设置，可查看当前来源的曲目、封面、进度和播控。不可用的按钮会置灰。进度条两侧提供快退、快进，下方左右分别显示已播时间和总时长。Windows 和 Android 播放器公开跳转能力时可拖动进度条，AirPlay 进度条用于显示。Android 与 AirPlay 的禁止回控按钮相互独立，按下后会拦截该来源的播放命令，媒体信息继续更新。重启后按启动参数初始化。
 
+| 深色模式 · 嘘月 | 浅色模式 · 左右盲 |
+| --- | --- |
+| ![深色 Win+A 自绘卡片，显示ヨルシカ的《嘘月》与 EP《創作》的封面](docs/quick-settings-usotsuki.png) | ![浅色 Win+A 自绘卡片，显示ヨルシカ的《左右盲》与同名单曲封面](docs/quick-settings-left-right.png) |
+
+截图使用 Windows SMTC 示例会话，曲目信息和封面取自对应的发行版本。 [《嘘月》](https://music.apple.com/jp/album/%E5%98%98%E6%9C%88/1546186120?i=1546186126) · [《左右盲》](https://music.apple.com/jp/album/%E5%B7%A6%E5%8F%B3%E7%9B%B2/1674468308?i=1674468314)
+
 Windows 或 Android 播放器缺少原生快退或快进、但支持定位时，对应按钮会后退或前进 10 秒。
 
 AirPlay 卡片的标题行显示发送设备名和 `AirPlay`。设备没有提供名称时，显示 `SmtcEnhanced · AirPlay`。

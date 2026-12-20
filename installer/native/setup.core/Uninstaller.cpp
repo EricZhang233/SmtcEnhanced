@@ -190,6 +190,34 @@ void CompleteUninstallData(const Options& options) {
         }
     }
 }
+void CompleteAppUserModelIdCleanup(const Options& options) {
+    if (!CleanupAppUserModelId) return;
+    const DataTarget target{DataKind::Registry, L"Software\\Classes\\AppUserModelId\\" + std::wstring(AppUserModelId),
+        HKEY_CURRENT_USER};
+    HKEY hive{};
+    std::wstring path;
+    {
+        Key key;
+        auto opened = OpenRegistryData(options, target, key, hive, path);
+        if (MissingData(opened)) return;
+        Check(opened == ERROR_SUCCESS, "OpenApplicationIdentity");
+        DWORD subkeys{}, values{};
+        Check(RegQueryInfoKeyW(key.value, nullptr, nullptr, nullptr, &subkeys, nullptr, nullptr,
+            &values, nullptr, nullptr, nullptr, nullptr) == ERROR_SUCCESS, "ReadApplicationIdentity");
+        if (subkeys || values != 2) return;
+        const auto matches = [&](const wchar_t* name, const std::wstring& expected) {
+            std::wstring actual(expected.size() + 1, L'\0');
+            DWORD size = static_cast<DWORD>(actual.size() * sizeof(wchar_t));
+            return RegGetValueW(key.value, nullptr, name, RRF_RT_REG_SZ, nullptr, actual.data(), &size) == ERROR_SUCCESS &&
+                _wcsicmp(actual.c_str(), expected.c_str()) == 0;
+        };
+        if (!matches(L"DisplayName", Product) ||
+            !matches(L"IconUri", (fs::path(options.root) / MainExecutable).wstring())) return;
+    }
+    auto deleted = RegDeleteKeyExW(hive, path.c_str(), target.view, 0);
+    Check(deleted == ERROR_SUCCESS || MissingData(deleted), "DeleteApplicationIdentity");
+    if (deleted == ERROR_SUCCESS) SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);
+}
 static std::array<unsigned char, 32> Hash(const fs::path& path) {
     Handle input(CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN, nullptr));
     Check(input.value != INVALID_HANDLE_VALUE, "OpenUninstaller");

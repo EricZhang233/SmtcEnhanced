@@ -356,6 +356,7 @@ function Read-InstallerConfig([string]$Path) {
         startupExecutable = ''
         startupArguments = @()
         defaultKeepData = $true
+        cleanupAppUserModelId = $false
         showHomeIcon = $true
         showCustomAfterExtract = $false
         companionExecutables = @()
@@ -376,7 +377,7 @@ function Read-InstallerConfig([string]$Path) {
         if (-not (Test-PathPart $settings[$name])) { $settings[$name] = $defaults[$name] }
     }
     if (-not (Test-RelativePath $settings.tempSubdirectory)) { $settings.tempSubdirectory = $defaults.tempSubdirectory }
-    foreach ($name in @('defaultDesktopShortcut', 'defaultStartMenuShortcut', 'defaultKeepData', 'appendInstallDirectoryName', 'allowExtract', 'allowSameVersion', 'allowDowngrade', 'showHomeIcon', 'showCustomAfterExtract')) {
+    foreach ($name in @('defaultDesktopShortcut', 'defaultStartMenuShortcut', 'defaultKeepData', 'cleanupAppUserModelId', 'appendInstallDirectoryName', 'allowExtract', 'allowSameVersion', 'allowDowngrade', 'showHomeIcon', 'showCustomAfterExtract')) {
         if ($settings[$name] -isnot [bool]) { $settings[$name] = $defaults[$name] }
     }
     if ($settings.trustedPublisherSha256 -isnot [Collections.IList] -or
@@ -797,7 +798,7 @@ function Write-NativeProfile($Configuration, [string]$Destination) {
     $explicitDirectory = $Configuration.HasConfiguredInstallDirectory.ToString().ToLowerInvariant()
     $lines.Add("inline constexpr bool HasConfiguredInstallDirectory = $explicitDirectory;")
     $lines.Add("inline constexpr auto ShutdownPipeCommand = $(Quote-Cpp $settings.shutdownPipeCommand);")
-    foreach ($field in @('DefaultDesktopShortcut', 'DefaultStartMenuShortcut', 'DefaultKeepData', 'AppendInstallDirectoryName', 'AllowExtract', 'AllowSameVersion', 'AllowDowngrade', 'ShowHomeIcon', 'ShowCustomAfterExtract')) {
+    foreach ($field in @('DefaultDesktopShortcut', 'DefaultStartMenuShortcut', 'DefaultKeepData', 'CleanupAppUserModelId', 'AppendInstallDirectoryName', 'AllowExtract', 'AllowSameVersion', 'AllowDowngrade', 'ShowHomeIcon', 'ShowCustomAfterExtract')) {
         $key = $field.Substring(0, 1).ToLowerInvariant() + $field.Substring(1)
         $value = $settings[$key].ToString().ToLowerInvariant()
         $lines.Add("inline constexpr bool $field = $value;")

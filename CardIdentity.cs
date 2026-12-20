@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
 using System;
 using System.IO.MemoryMappedFiles;
 using System.Text;
@@ -11,21 +13,22 @@ internal sealed class CardIdentity : IDisposable
     private Mutex gate;
     private MemoryMappedFile mapping;
     private MemoryMappedViewAccessor view;
-    private string publishedApp, publishedMode, publishedIcon;
+    private string publishedApp, publishedMode, publishedIcon, publishedPackage;
     private bool unavailable;
 
     internal CardIdentity(string appId)
     {
-        name = @"Local\" + appId + ".CardIdentity.2";
+        name = @"Local\" + appId + ".CardIdentity.3";
     }
 
-    internal void Publish(string appName, string mode, string icon)
+    internal void Publish(string appName, string mode, string icon, string packageId = "")
     {
-        if (unavailable || (appName == publishedApp && mode == publishedMode && icon == publishedIcon)) return;
+        if (unavailable || (appName == publishedApp && mode == publishedMode && icon == publishedIcon &&
+            packageId == publishedPackage)) return;
         try {
             if (view == null) {
                 gate = new Mutex(false, name + ".Lock");
-                mapping = MemoryMappedFile.CreateNew(name, 4 * FieldLength + sizeof(int) + IconCapacity);
+                mapping = MemoryMappedFile.CreateNew(name, 6 * FieldLength + sizeof(int) + IconCapacity);
                 view = mapping.CreateViewAccessor();
             }
             bool acquired;
@@ -33,10 +36,11 @@ internal sealed class CardIdentity : IDisposable
             catch (AbandonedMutexException) { acquired = true; }
             if (!acquired) return;
             try {
-                const int iconOffset = 4 * FieldLength;
+                const int iconOffset = 6 * FieldLength;
                 byte[] envelope = new byte[iconOffset + sizeof(int) + IconCapacity];
                 WriteField(appName, envelope, 0);
                 WriteField(mode, envelope, 2 * FieldLength);
+                WriteField(packageId, envelope, 4 * FieldLength);
                 if (icon.Length <= 4 * ((IconCapacity + 2) / 3)) {
                     try {
                         var png = Convert.FromBase64String(icon);
@@ -50,6 +54,7 @@ internal sealed class CardIdentity : IDisposable
                 publishedApp = appName;
                 publishedMode = mode;
                 publishedIcon = icon;
+                publishedPackage = packageId;
             } finally { gate.ReleaseMutex(); }
         } catch (Exception error) {
             unavailable = true;

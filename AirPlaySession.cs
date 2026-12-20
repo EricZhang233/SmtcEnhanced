@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
 using System;
 using System.IO;
 using System.Net.NetworkInformation;
@@ -9,24 +11,21 @@ using Windows.Storage.Streams;
 
 internal static partial class AirPlayBackend
 {
-    internal const string AppId = Program.AppId + ".AirPlay";
     private const int PollMs = 150;
     private const int DriftGuardSec = 12;
     private static readonly string Work = Path.Combine(Program.Cache, "AirPlay");
     private static readonly string ArtFile = Path.Combine(Work, "artwork.jpg");
     private static EventWaitHandle stopEvent, controlEnabled;
-    private static QuickSettingsIntegration quickSettings;
     private static bool Verbose;
     private static int DisconnectSecCfg;
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern IntPtr LoadLibraryEx(string path, IntPtr reserved, uint flags);
 
-    internal static void Run(EventWaitHandle stop, EventWaitHandle relay, QuickSettingsIntegration integration)
+    internal static void Run(EventWaitHandle stop, EventWaitHandle relay)
     {
         stopEvent = stop;
         controlEnabled = relay;
-        quickSettings = integration;
         Verbose = Program.Settings.Verbose;
         DisconnectSecCfg = Program.Settings.AirPlayDisconnectSeconds;
 
@@ -86,7 +85,7 @@ internal static partial class AirPlayBackend
             if (Active) return;
             window = new Form { ShowInTaskbar = false, Text = "AirPlay" };
             try {
-                controls = ShellIdentity.MediaControls(window.Handle, AppId);
+                controls = ShellIdentity.MediaControls(window.Handle, ShellIdentity.AirPlayAppId, out var sourceAppId);
                 controls.IsPlayEnabled = controls.IsPauseEnabled = true;
                 controls.IsNextEnabled = controls.IsPreviousEnabled = true;
                 controls.IsStopEnabled = controls.IsFastForwardEnabled = controls.IsRewindEnabled = true;
@@ -95,8 +94,7 @@ internal static partial class AirPlayBackend
                 display.Type = MediaPlaybackType.Music;
                 controls.IsEnabled = true;
                 SetStatus(St.Status);
-                identity = new CardIdentity(AppId);
-                quickSettings.Start();
+                identity = new CardIdentity(sourceAppId);
             } catch {
                 Stop();
                 throw;

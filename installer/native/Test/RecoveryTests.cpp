@@ -270,6 +270,45 @@ static void Exercise(const fs::path& package, const fs::path& fixtures) {
         && completedUninstalls == 1,
         "interrupted fresh install did not clean its new files, shortcut and registration");
 }
+static void ExerciseAppIdentity(const fs::path& package, const fs::path& fixture) {
+    if (!CleanupAppUserModelId) return;
+    auto options = FixtureOptions(fixture);
+    options.keepData = true;
+    auto keyPath = L"Software\\Classes\\AppUserModelId\\" + std::wstring(AppUserModelId);
+    auto exists = [&] {
+        Key key;
+        return RegOpenKeyExW(HKEY_CURRENT_USER, keyPath.c_str(), 0, KEY_READ, &key.value) == ERROR_SUCCESS;
+    };
+    auto writeIdentity = [&](const std::wstring& icon) {
+        Key key;
+        Require(RegCreateKeyExW(HKEY_CURRENT_USER, keyPath.c_str(), 0, nullptr, 0, KEY_SET_VALUE, nullptr,
+            &key.value, nullptr) == ERROR_SUCCESS, "cannot create app identity fixture");
+        auto write = [&](const wchar_t* name, const std::wstring& value) {
+            Require(RegSetValueExW(key.value, name, 0, REG_SZ, reinterpret_cast<const BYTE*>(value.c_str()),
+                static_cast<DWORD>((value.size() + 1) * sizeof(wchar_t))) == ERROR_SUCCESS,
+                "cannot write app identity fixture");
+        };
+        write(L"DisplayName", Product);
+        write(L"IconUri", icon);
+    };
+    auto uninstaller = TestUninstaller();
+    Install(options, package.wstring(), uninstaller, L"1.0.0");
+    writeIdentity((fs::path(options.root) / MainExecutable).wstring());
+    options.checkpoint = [](const std::string& stage) {
+        if (stage == "uninstall-registration-removed") throw std::runtime_error("fixture rollback");
+    };
+    Reject([&] { Uninstall(options); }, "app identity rollback injection did not fail");
+    Require(exists(), "uninstall removed the app identity before commit");
+    options.checkpoint = {};
+    Uninstall(options);
+    Require(!exists(), "uninstall retained the app identity when keeping settings");
+    Install(options, package.wstring(), uninstaller, L"1.0.0");
+    writeIdentity((fixture / L"foreign.exe").wstring());
+    Uninstall(options);
+    Require(exists(), "uninstall removed an app identity belonging to a different executable");
+    Require(RegDeleteKeyW(HKEY_CURRENT_USER, keyPath.c_str()) == ERROR_SUCCESS, "cannot clean app identity fixture");
+    std::cout << "PASS application identity cleanup with settings retained, rollback and foreign ownership\n";
+}
 static void ExerciseStartup(const fs::path& package, const fs::path& fixture) {
     auto options = FixtureOptions(fixture);
     options.root = (fixture / L"s").wstring();
@@ -578,6 +617,7 @@ int wmain(int argc, wchar_t* argv[]) {
             RegistrySandbox registry(sandbox.value);
             auto package = fs::absolute(argv[1]);
             Exercise(package, fixtures);
+            ExerciseAppIdentity(package, fixtures / L"app-identity");
             ExerciseStartup(package, fixtures);
             ExerciseStartupScopes(fixtures);
             ExerciseOccupiedUpgrade(package, fixtures / L"upgrade-occupied");

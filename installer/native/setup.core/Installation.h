@@ -162,6 +162,7 @@ std::vector<DataTarget> UninstallDataTargets(const Options& options);
 std::vector<std::wstring> UninstallDataPlan(const Options& options);
 std::wstring UninstallDataSummary(const Options& options);
 void CompleteUninstallData(const Options& options);
+void CompleteAppUserModelIdCleanup(const Options& options);
 std::wstring StartupTarget(const fs::path& root, const std::wstring& executable);
 std::wstring ExpandInstallDirectory(std::wstring value, const fs::path& root);
 std::wstring ConfiguredStartupTarget(const fs::path& root, bool checkExternal = true);

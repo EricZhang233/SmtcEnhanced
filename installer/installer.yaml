@@ -29,7 +29,8 @@ defaultKeepData: false
 
 # ── 快捷方式与关停 ─────────────────────────────────────────────
 shortcutName: '' # 桌面和开始菜单快捷方式的名称，不带 .lnk，默认取 productName。
-appUserModelId: '' # 写入快捷方式的 Windows Shell 应用标识，不含空白且最多 128 字符，默认取 productId。
+appUserModelId: '' # 快捷方式默认使用 productId，后缀标识只用于 SMTC 会话。
+cleanupAppUserModelId: true # 卸载后清除指向本次安装的应用标识，包括保留设置的卸载。
 defaultDesktopShortcut: false # 首次安装的桌面快捷方式默认值。静默安装可用 --desktop 或 --no-desktop 覆盖。
 defaultStartMenuShortcut: true # 首次安装的开始菜单快捷方式初始值。图形界面可切换，静默安装可用 --start-menu 或 --no-start-menu 覆盖。升级沿用已登记的选择。
 startupScope: user
@@ -37,7 +38,7 @@ startupMode: checked
 startupExecutable: '{installDir}\SmtcEnhanced.exe'
 startupArguments: []
 companionExecutables: [] # 安装或卸载时要等待退出的辅助程序。填写载荷根部的 .exe 文件名列表，打包时检查这些文件是否存在。
-shutdownPipeName: '' # 可选的主程序关停管道名。只填名称，不带 \\.\pipe\ 前缀。留空时使用窗口关闭消息请求主程序退出。
+shutdownPipeName: 'SmtcEnhanced.InstallerStop.{pid}' # 安装器按目标进程 PID 连接并校验关停管道。
 shutdownPipeCommand: 'EXIT' # 发往关停管道的 UTF-8 字符串。默认 EXIT，发送时不附带换行。
 
 # ── 载荷 ────────────────────────────────────────────────────────

@@ -1465,7 +1465,10 @@ void CloseApplication(const Options& options, bool force) {
         DWORD size = 32768;
         if (!QueryFullProcessImageNameW(process.value, 0, executable, &size) || !Same(executable, fs::path(options.root) / entry.szExeFile)) continue;
         if (!companion && *ShutdownPipeName) {
-            auto pipePath = std::wstring(L"\\\\.\\pipe\\") + ShutdownPipeName;
+            auto pipeName = std::wstring(ShutdownPipeName);
+            if (auto position = pipeName.find(L"{pid}"); position != std::wstring::npos)
+                pipeName.replace(position, 5, std::to_wstring(entry.th32ProcessID));
+            auto pipePath = std::wstring(L"\\\\.\\pipe\\") + pipeName;
             WaitNamedPipeW(pipePath.c_str(), 500);
             Handle pipe(CreateFileW(pipePath.c_str(), GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr));
             ULONG owner = 0;

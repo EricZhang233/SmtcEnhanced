@@ -1,8 +1,11 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.IO.Pipes;
 using System.Linq;
 using System.Net.Sockets;
 using System.Reflection;
@@ -10,9 +13,12 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.ComTypes;
 using System.Runtime.InteropServices.WindowsRuntime;
+using System.Security.AccessControl;
 using System.Security.Cryptography;
+using System.Security.Principal;
 using System.Text;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
 using Microsoft.Win32;
@@ -44,8 +50,8 @@ internal static class Program
     private const string MutexName = @"Local\" + AppId;
     private const string StopName = MutexName + ".Stop";
     private const string StartupMutexName = MutexName + ".Startup";
-    private const string AndroidControlEnabled = MutexName + ".Control.Android.8";
-    private const string AirPlayControlEnabled = MutexName + ".Control.AirPlay.8";
+    private const string AndroidControlEnabled = MutexName + ".Control.Android.14";
+    private const string AirPlayControlEnabled = MutexName + ".Control.AirPlay.14";
     private const string OpenActivityName = MutexName + ".OpenActivity";
     internal const string BridgeMode = "Android";
     internal static readonly string Cache = Path.Combine(Path.GetTempPath(), "EricSoft", Name);
@@ -163,6 +169,62 @@ internal static class Program
         }
     }
 
+    private sealed class DispatcherWindow : Form
+    {
+        internal Action RequestStop;
+
+        protected override void WndProc(ref Message message)
+        {
+            const int close = 0x0010; // WM_CLOSE
+            if (message.Msg == close) {
+                RequestStop?.Invoke();
+                return;
+            }
+            base.WndProc(ref message);
+        }
+    }
+
+    private static async Task ListenForInstallerStop(EventWaitHandle stop, CancellationToken cancellation)
+    {
+        try {
+            var security = new PipeSecurity();
+            using (var user = WindowsIdentity.GetCurrent())
+                security.AddAccessRule(new PipeAccessRule(user.User, PipeAccessRights.FullControl, AccessControlType.Allow));
+            security.AddAccessRule(new PipeAccessRule(new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null),
+                PipeAccessRights.FullControl, AccessControlType.Allow));
+            using (var listener = new NamedPipeServerStream(Name + ".InstallerStop." + Process.GetCurrentProcess().Id,
+                PipeDirection.In, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous, 256, 0, security))
+            using (cancellation.Register(listener.Dispose)) {
+                var command = new byte[4];
+                while (!cancellation.IsCancellationRequested) {
+                    await listener.WaitForConnectionAsync().ConfigureAwait(false);
+                    try {
+                        using (var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellation)) {
+                            deadline.CancelAfter(1000);
+                            int received = 0;
+                            while (received < command.Length) {
+                                int read = await listener.ReadAsync(command, received, command.Length - received,
+                                    deadline.Token).ConfigureAwait(false);
+                                if (read == 0) break;
+                                received += read;
+                            }
+                            if (received == command.Length && Encoding.ASCII.GetString(command) == "EXIT") {
+                                stop.Set();
+                                return;
+                            }
+                        }
+                    } catch (IOException) when (!cancellation.IsCancellationRequested) {
+                    } catch (OperationCanceledException) when (!cancellation.IsCancellationRequested) {
+                    } finally {
+                        if (!cancellation.IsCancellationRequested) listener.Disconnect();
+                    }
+                }
+            }
+        } catch (Exception error) {
+            if (!cancellation.IsCancellationRequested) Log("Installer shutdown: " + error.Message);
+        }
+    }
+
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static int Run(EventWaitHandle stop)
     {
@@ -170,7 +232,8 @@ internal static class Program
         byte[] helper = ResourceBytes("WsaAndroidMedia.dex");
         Marshal.ThrowExceptionForHR(SetCurrentProcessExplicitAppUserModelID(AppId));
         try { ShellIdentity.Register(); } catch (Exception error) { Log("Shell identity: " + error.Message); }
-        using (var window = new Form()) {
+        using (var context = new ApplicationContext())
+        using (var window = new DispatcherWindow { RequestStop = () => stop.Set() }) {
             window.Text = Name;
             window.ShowInTaskbar = false;
             var dispatcher = window.Handle;
@@ -179,27 +242,32 @@ internal static class Program
             using (var airPlayRelay = new EventWaitHandle(false, EventResetMode.ManualReset, AirPlayControlEnabled))
             using (var quickSettings = new QuickSettingsIntegration())
             using (var pipe = new AndroidPipe(helper, stop, androidRelay))
-            using (var publisher = new Publisher(window, pipe, androidRelay, quickSettings)) {
+            using (var installerStop = new CancellationTokenSource())
+            using (var publisher = new Publisher(window, pipe, androidRelay)) {
                 foreach (var relay in new[] { androidRelay, airPlayRelay }) {
                     if (Settings.NoControl) relay.Reset(); else relay.Set();
                 }
                 var stopHandle = ThreadPool.RegisterWaitForSingleObject(stop,
-                    delegate { publisher.Post(Application.ExitThread); }, null, Timeout.Infinite, true);
+                    delegate { publisher.Post(context.ExitThread); }, null, Timeout.Infinite, true);
                 var activityHandle = ThreadPool.RegisterWaitForSingleObject(openActivity,
                     delegate { publisher.Post(publisher.OpenActivity); }, null, Timeout.Infinite, false);
                 Thread airPlay = null;
+                var shutdown = ListenForInstallerStop(stop, installerStop.Token);
                 try {
+                    quickSettings.Start();
                     if (!Settings.NoAndroid) pipe.Start();
                     if (!Settings.NoAirPlay) {
-                        airPlay = new Thread(() => AirPlayBackend.Run(stop, airPlayRelay, quickSettings)) {
+                        airPlay = new Thread(() => AirPlayBackend.Run(stop, airPlayRelay)) {
                             Name = "AirPlay bridge", IsBackground = true
                         };
                         airPlay.Start();
                     }
-                    Application.Run();
+                    Application.Run(context);
                 } finally {
+                    installerStop.Cancel();
                     stop.Set();
                     if (airPlay != null) airPlay.Join();
+                    shutdown.GetAwaiter().GetResult();
                     activityHandle.Unregister(null);
                     stopHandle.Unregister(null);
                 }
@@ -1006,8 +1074,8 @@ internal sealed class Publisher : IDisposable
     private readonly System.Windows.Forms.Timer prime = new System.Windows.Forms.Timer { Interval = 250 };
     private readonly System.Windows.Forms.Timer idleTimer = new System.Windows.Forms.Timer { Interval = 2500 };
     private readonly System.Windows.Forms.Timer artworkRetry = new System.Windows.Forms.Timer { Interval = 750 };
-    private readonly QuickSettingsIntegration quickSettings;
-    private readonly CardIdentity cardIdentity = new CardIdentity(Program.AppId);
+    private CardIdentity cardIdentity;
+    private string sourceAppId;
     private NowPlayingSessionManager manager;
     private Playhead.Data.MediaPlaybackDataSource watchedNative;
     private uint watchedProcess;
@@ -1023,12 +1091,11 @@ internal sealed class Publisher : IDisposable
     private InMemoryRandomAccessStream art;
     private bool seekSubscribed, rateSubscribed, repeatSubscribed, shuffleSubscribed, disposed;
 
-    internal Publisher(Form window, AndroidPipe pipe, EventWaitHandle controlEnabled, QuickSettingsIntegration quickSettings)
+    internal Publisher(Form window, AndroidPipe pipe, EventWaitHandle controlEnabled)
     {
         this.window = window;
         this.pipe = pipe;
         this.controlEnabled = controlEnabled;
-        this.quickSettings = quickSettings;
         pipe.Snapshot += OnSnapshot;
         reconcile.Tick += delegate {
             if (Reconcile() && media == null) reconcile.Stop();
@@ -1100,13 +1167,15 @@ internal sealed class Publisher : IDisposable
     {
         mediaWindow = new Form { Text = Program.DisplayName, ShowInTaskbar = false };
         try {
-            controls = ShellIdentity.MediaControls(mediaWindow.Handle, Program.AppId);
+            controls = ShellIdentity.MediaControls(mediaWindow.Handle, ShellIdentity.WsaAppId, out sourceAppId, allowFallback: true);
             controls.IsEnabled = false;
             controls.ButtonPressed += OnButton;
+            cardIdentity = new CardIdentity(sourceAppId);
         } catch {
             mediaWindow.Dispose();
             mediaWindow = null;
             controls = null;
+            sourceAppId = null;
             throw;
         }
     }
@@ -1114,8 +1183,9 @@ internal sealed class Publisher : IDisposable
     private void PublishControls(Dictionary<string,object> incoming, bool first, bool changedSource)
     {
         string appName = Text(incoming, "appName");
-        cardIdentity.Publish(appName.Length == 0 ? Text(incoming, "packageName") : appName,
-            Program.BridgeMode, Text(incoming, "appIcon"));
+        string packageId = Text(incoming, "packageName");
+        cardIdentity.Publish(appName.Length == 0 ? packageId : appName,
+            Program.BridgeMode, Text(incoming, "appIcon"), packageId);
         media = incoming;
         // Keep Android's capabilities published so Windows retains the media card
         // while forwarding is off. The relay gate is checked before Android dispatch.
@@ -1190,7 +1260,6 @@ internal sealed class Publisher : IDisposable
         }
         mediaGeneration = generation;
         if (first) {
-            quickSettings.Start();
             primeAttempts = 0;
             if (!Reconcile()) prime.Start();
             reconcile.Start();
@@ -1251,7 +1320,7 @@ internal sealed class Publisher : IDisposable
                 }
                 UnwatchNative();
                 if (Program.Settings.KeepNative) return true;
-                var own = sessions.FirstOrDefault(item => item.PID == pid && item.SourceAppId == Program.AppId);
+                var own = sessions.FirstOrDefault(item => item.PID == pid && item.SourceAppId == sourceAppId);
                 if (own == null) return false;
                 foreach (var session in sessions.Where(item => item.SourceAppId == NativeWsa)) {
                     if (!IsWsaClient(session.PID)) continue;
@@ -1429,6 +1498,10 @@ internal sealed class Publisher : IDisposable
         if (!System.Text.RegularExpressions.Regex.IsMatch(packageId, @"^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$")) return;
 
         try {
+            if (ShellIdentity.TryActivateRegisteredWindow(packageId)) {
+                Program.Log("Reused the Windows window for " + packageId + ".");
+                return;
+            }
             using (Process.Start(new ProcessStartInfo(@"shell:AppsFolder\" + packageId) { UseShellExecute = true })) { }
             Program.Log("Opened the Windows app registered for " + packageId + ".");
         } catch (System.ComponentModel.Win32Exception error) {
@@ -1469,6 +1542,9 @@ internal sealed class Publisher : IDisposable
             mediaWindow.Dispose();
             mediaWindow = null;
             controls = null;
+            cardIdentity.Dispose();
+            cardIdentity = null;
+            sourceAppId = null;
             media = null;
             actionBits = duration = 0;
             seekSubscribed = rateSubscribed = repeatSubscribed = shuffleSubscribed = false;
@@ -1486,7 +1562,6 @@ internal sealed class Publisher : IDisposable
         CloseManager();
         idleTimer.Dispose();
         artworkRetry.Dispose();
-        cardIdentity.Dispose();
         prime.Dispose();
         reconcile.Dispose();
     }
@@ -1494,9 +1569,24 @@ internal sealed class Publisher : IDisposable
 
 internal static class ShellIdentity
 {
+    internal const string WsaAppId = Program.AppId + ".WSA";
+    internal const string AirPlayAppId = Program.AppId + ".AirPlay";
+
     [DllImport("shell32.dll")]
     private static extern int SHGetPropertyStoreForWindow(IntPtr window, ref Guid id,
         [MarshalAs(UnmanagedType.Interface)] out IPropertyStore store);
+
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory | DllImportSearchPath.System32)]
+    [DllImport("SmtcEnhancedQuickSettings.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool ActivateRegisteredWindow(string appId);
+
+    internal static bool TryActivateRegisteredWindow(string appId)
+    {
+        try { return ActivateRegisteredWindow(appId); }
+        catch (DllNotFoundException) { return false; }
+        catch (EntryPointNotFoundException) { return false; }
+    }
 
     [ComImport, Guid("00021401-0000-0000-C000-000000000046")]
     private class ShellLink {}
@@ -1551,13 +1641,20 @@ internal static class ShellIdentity
         finally { Marshal.FreeCoTaskMem(value.Pointer); }
     }
 
-    internal static SystemMediaTransportControls MediaControls(IntPtr window, string appId)
+    internal static SystemMediaTransportControls MediaControls(IntPtr window, string appId,
+        out string sourceAppId, bool allowFallback = false)
     {
         Guid storeId = typeof(IPropertyStore).GUID;
-        IPropertyStore store;
-        Marshal.ThrowExceptionForHR(SHGetPropertyStoreForWindow(window, ref storeId, out store));
-        try { SetAppId(store, appId); }
-        finally { Marshal.ReleaseComObject(store); }
+        sourceAppId = appId;
+        try {
+            IPropertyStore store;
+            Marshal.ThrowExceptionForHR(SHGetPropertyStoreForWindow(window, ref storeId, out store));
+            try { SetAppId(store, appId); }
+            finally { Marshal.ReleaseComObject(store); }
+        } catch (COMException error) when (allowFallback) {
+            sourceAppId = Program.AppId;
+            Program.Log("Could not assign " + appId + "; using " + sourceAppId + ": " + error.Message);
+        }
 
         var factory = (ISmtcForWindow)(object)WindowsRuntimeMarshal.GetActivationFactory(typeof(SystemMediaTransportControls));
         Guid iid = new Guid("99FA3FF4-1742-42A6-902E-087D41F965EC");
@@ -1567,14 +1664,17 @@ internal static class ShellIdentity
     internal static void Register()
     {
         var exe = Assembly.GetEntryAssembly().Location;
+        using (var identities = Registry.CurrentUser.CreateSubKey(@"Software\Classes\AppUserModelId")) {
+            using (var key = identities.CreateSubKey(Program.AppId)) {
+                if ((string)key.GetValue("DisplayName") != Program.DisplayName) key.SetValue("DisplayName", Program.DisplayName);
+                if ((string)key.GetValue("IconUri") != exe) key.SetValue("IconUri", exe);
+            }
+            RemoveOldSourceRegistrations(identities, Path.GetFileName(exe));
+        }
+
         using (var registration = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\" + Program.AppId))
             if (String.Equals(registration?.GetValue("InstallLocation") as string, Path.GetDirectoryName(exe),
                 StringComparison.OrdinalIgnoreCase)) return;
-
-        using (var key = Registry.CurrentUser.CreateSubKey(@"Software\Classes\AppUserModelId\" + Program.AppId)) {
-            if ((string)key.GetValue("DisplayName") != Program.DisplayName) key.SetValue("DisplayName", Program.DisplayName);
-            if ((string)key.GetValue("IconUri") != exe) key.SetValue("IconUri", exe);
-        }
 
         string programs = Environment.GetFolderPath(Environment.SpecialFolder.Programs);
         string shortcut = Path.Combine(programs, Program.Name + ".lnk");
@@ -1589,5 +1689,19 @@ internal static class ShellIdentity
             store.Commit();
             ((IPersistFile)link).Save(shortcut, true);
         } finally { Marshal.ReleaseComObject(link); }
+    }
+
+    private static void RemoveOldSourceRegistrations(RegistryKey identities, string executableName)
+    {
+        foreach (string id in new[] { WsaAppId, AirPlayAppId, Program.AppId + ".Windows" }) {
+            bool owned;
+            using (var key = identities.OpenSubKey(id)) {
+                var icon = key?.GetValue("IconUri") as string;
+                owned = icon != null && key.SubKeyCount == 0 &&
+                    String.Equals(key.GetValue("DisplayName") as string, Program.DisplayName, StringComparison.Ordinal) &&
+                    String.Equals(Path.GetFileName(icon), executableName, StringComparison.OrdinalIgnoreCase);
+            }
+            if (owned) identities.DeleteSubKey(id, false);
+        }
     }
 }

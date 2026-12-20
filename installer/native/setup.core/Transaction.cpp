@@ -284,6 +284,7 @@ bool Resolve(const fs::path& root, const fs::path& transaction, const Options& o
         } else if (state.uninstall) {
             if (state.removeData) VerifyDataPlan(transaction, options);
             if (current) RemoveRegistration(current);
+            CompleteAppUserModelIdCleanup(options);
             if (state.removeData) CompleteUninstallData(options);
             RemoveFile(Owned(root, UninstallerName));
             if (postAction) {

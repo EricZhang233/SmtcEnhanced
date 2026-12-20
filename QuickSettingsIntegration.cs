@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
 using System;
 using System.IO;
 using System.Reflection;
@@ -10,9 +12,9 @@ internal sealed class QuickSettingsIntegration : IDisposable
     private const string AdapterName = "SmtcEnhancedQuickSettings.dll";
     private const int HostNotReady = unchecked((int)0x80070490);
     private readonly Timer timer;
+    private EventWaitHandle active;
     private AttachAdapter attach;
     private int attaching, lastFailure;
-    private int started;
 
     [UnmanagedFunctionPointer(CallingConvention.Winapi)]
     private delegate int AttachAdapter();
@@ -30,9 +32,14 @@ internal sealed class QuickSettingsIntegration : IDisposable
 
     internal void Start()
     {
-        if (Interlocked.Exchange(ref started, 1) != 0) return;
         string directory = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
-        if (File.Exists(Path.Combine(directory, AdapterName))) timer.Change(0, 3000);
+        if (!File.Exists(Path.Combine(directory, AdapterName))) return;
+        try {
+            active = new EventWaitHandle(false, EventResetMode.ManualReset, @"Local\SmtcEnhanced.QuickSettings.14.Active");
+            timer.Change(0, 3000);
+        } catch (Exception error) {
+            Program.Log("Quick Settings card: " + error.Message);
+        }
     }
 
     private void TryAttach(object ignored)
@@ -84,5 +91,6 @@ internal sealed class QuickSettingsIntegration : IDisposable
     public void Dispose()
     {
         timer.Dispose();
+        if (active != null) active.Dispose();
     }
 }

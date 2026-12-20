@@ -2,7 +2,7 @@
 
 <img src="ico.png" width="64" height="64" alt="SmtcEnhanced 图标" />
 <h1>SmtcEnhanced</h1>
-<p><strong>Windows 快速设置媒体卡片</strong></p>
+<p><strong>Windows 控制中心媒体卡片</strong></p>
 <p>
 <a href="https://github.com/EricZhang233/SmtcEnhanced/releases/latest"><img alt="version" src="https://img.shields.io/github/v/release/EricZhang233/SmtcEnhanced?label=version&amp;color=512BD4" /></a>
 <a href="https://github.com/EricZhang233/SmtcEnhanced/releases/latest"><img alt="downloads" src="https://img.shields.io/github/downloads/EricZhang233/SmtcEnhanced/total?label=downloads&amp;color=0078D4" /></a>
@@ -23,7 +23,7 @@
 
 ---
 
-SmtcEnhanced 为 Windows 11 的 `Win+A` 快速设置提供统一的自绘媒体卡片。平时用浏览器或播放器听歌、看视频，只要应用将播放信息发布给 Windows，启动 SmtcEnhanced 后就能使用新版卡片。Android 和 AirPlay 扩展还能把其他来源的播放会话接进同一个面板。
+SmtcEnhanced 为 Windows 11 控制中心提供统一的自绘媒体卡片。平时用浏览器或播放器听歌、看视频，只要应用将播放信息发布给 Windows，启动 SmtcEnhanced 后就能使用新版卡片。Android 和 AirPlay 扩展还能把其他来源的播放会话接进控制中心。
 
 ## 卡片功能
 
@@ -33,8 +33,8 @@ SmtcEnhanced 为 Windows 11 的 `Win+A` 快速设置提供统一的自绘媒体�
 - **返回播放窗口**：点击 Windows 或 Android 会话的封面，优先激活已有窗口。找不到对应窗口时，会尝试打开应用在 Windows 注册的入口。
 
 <p align="center">
-<img src=".github/readme_res/quick-settings-usotsuki.png" width="45%" alt="深色 Win+A 自绘卡片，显示ヨルシカ的《嘘月》与 EP《創作》的封面" />
-<img src=".github/readme_res/quick-settings-left-right.png" width="45%" alt="浅色 Win+A 自绘卡片，显示ヨルシカ的《左右盲》与同名单曲封面" />
+<img src=".github/readme_res/quick-settings-usotsuki.png" width="45%" alt="深色控制中心媒体卡片，显示ヨルシカ的《嘘月》与 EP《創作》的封面" />
+<img src=".github/readme_res/quick-settings-left-right.png" width="45%" alt="浅色控制中心媒体卡片，显示ヨルシカ的《左右盲》与同名单曲封面" />
 </p>
 
 截图使用 Windows SMTC 示例会话，曲目信息和封面取自对应的发行版本。 [《嘘月》](https://music.apple.com/jp/album/%E5%98%98%E6%9C%88/1546186120?i=1546186126) · [《左右盲》](https://music.apple.com/jp/album/%E5%B7%A6%E5%8F%B3%E7%9B%B2/1674468308?i=1674468314)
@@ -43,7 +43,7 @@ SmtcEnhanced 为 Windows 11 的 `Win+A` 快速设置提供统一的自绘媒体�
 
 1. 在 **Windows 11 x64** 上，从 [GitHub Releases](https://github.com/EricZhang233/SmtcEnhanced/releases/latest) 下载并运行 `SmtcEnhanced_Setup_<版本>.exe`。
 2. 从开始菜单启动 SmtcEnhanced。程序在后台运行。
-3. 用平时的 Windows 播放器或浏览器播放媒体，按 `Win+A` 打开快速设置。
+3. 用平时的 Windows 播放器或浏览器播放媒体，按 `Win+A` 打开控制中心。
 
 完成这三步即可使用 Windows 媒体卡片。想把 Android 或 AirPlay 播放也接进来，可以按下方说明启用对应扩展。
 
@@ -55,7 +55,7 @@ SmtcEnhanced 为 Windows 11 的 `Win+A` 快速设置提供统一的自绘媒体�
 
 ### AirPlay
 
-在电脑上运行 AirPlay 接收软件并安装 [Npcap](https://npcap.com/#download)，然后从发送设备选择电脑上的接收器。音频继续由接收软件播放，SmtcEnhanced 将曲目信息显示在快速设置中。卡片标注 `AirPlay` 并优先显示发送设备名。进度条用于查看进度，回控取决于发送设备的支持。
+在电脑上运行 AirPlay 接收软件并安装 [Npcap](https://npcap.com/#download)，然后从发送设备选择电脑上的接收器。音频继续由接收软件播放，SmtcEnhanced 将曲目信息显示在控制中心。卡片标注 `AirPlay` 并优先显示发送设备名。进度条用于查看进度，回控取决于发送设备的支持。
 
 ## 设置与卸载
 
@@ -103,7 +103,7 @@ SmtcEnhanced 为 Windows 11 的 `Win+A` 快速设置提供统一的自绘媒体�
 ## 常见问题
 
 - **登录 Windows 后没有自动启动**：在安装目录打开 PowerShell，运行 `./SmtcEnhanced.exe --setting-startup=enable`，为当前用户开启登录自启。
-- **Win+A 没有媒体卡片**：确认 SmtcEnhanced 已启动，并检查播放器是否会向 Windows 提供媒体会话。可以先用另一个播放器或浏览器测试。
+- **控制中心没有媒体卡片**：确认 SmtcEnhanced 已启动，并检查播放器是否会向 Windows 提供媒体会话。可以先用另一个播放器或浏览器测试。
 - **有时仍看到系统卡片**：当当前 Windows 模板无法识别，或同一应用的多个会话无法准确区分时，会保留系统卡片。
 - **Android 没出现**：确认 WSA-Next 正在运行，开发人员模式和本机 ADB 授权已开启。WSA 偶尔会延迟报告会话。
 - **AirPlay 有声音，卡片无信息或无法回控**：卡片需要接收端能提供支持的媒体数据，能否回控也取决于发送端。

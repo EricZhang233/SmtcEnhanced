@@ -1,43 +1,72 @@
-# SmtcEnhanced
+<div align="center">
 
-SmtcEnhanced 在一个 Windows 后台进程中桥接 Android 和 AirPlay 媒体会话，并为快速设置中的 Windows、Android 和 AirPlay 会话提供统一的自绘卡片。
+<img src="ico.png" width="64" height="64" alt="SmtcEnhanced 图标" />
+<h1>SmtcEnhanced</h1>
+<p><strong>Windows 快速设置媒体卡片</strong></p>
+<p>
+<a href="https://github.com/EricZhang233/SmtcEnhanced/releases/latest"><img alt="version" src="https://img.shields.io/github/v/release/EricZhang233/SmtcEnhanced?label=version&amp;color=512BD4" /></a>
+<a href="https://github.com/EricZhang233/SmtcEnhanced/releases/latest"><img alt="downloads" src="https://img.shields.io/github/downloads/EricZhang233/SmtcEnhanced/total?label=downloads&amp;color=0078D4" /></a>
+<a href="https://github.com/EricZhang233/SmtcEnhanced/stargazers"><img alt="stars" src="https://img.shields.io/github/stars/EricZhang233/SmtcEnhanced?label=stars&amp;color=E3B341" /></a>
+</p>
+<p>
+<a href="https://www.microsoft.com/windows"><img alt="Windows 11 x64" src="https://img.shields.io/badge/Windows-11%20x64-0078D4?logo=microsoft" /></a>
+<img alt="实现：Windows Native" src="https://img.shields.io/badge/Implementation-Windows%20Native-0078D4?logo=windows" />
+<a href="LICENSE"><img alt="GPL v3" src="https://img.shields.io/badge/License-GPLv3-blue.svg?logo=gnu" /></a>
+</p>
+<p>
+<a href="#卡片功能">卡片功能</a> • <a href="#快速开始">快速开始</a> • <a href="#跨端扩展">跨端扩展</a> • <a href="#设置与卸载">设置与卸载</a> • <a href="#常见问题">常见问题</a>
+</p>
 
-## 安装与运行
+<img src=".github/readme_res/banner.png" width="80%" alt="SmtcEnhanced 宣传头图，展示统一播控、进度调节、应用唤醒和跨端桥接" />
 
-从 [GitHub Releases](https://github.com/EricZhang233/SmtcEnhanced/releases) 下载并运行 `SmtcEnhanced_Setup_<版本>.exe`，然后从开始菜单启动 SmtcEnhanced。
+</div>
 
-- **Android**需要 WSA-Next。开启开发人员模式，并允许来自本机的 ADB 连接，然后在 Android 应用中播放媒体。
-- **AirPlay**需要本机运行 AirPlay 接收软件并安装 [Npcap](https://npcap.com/#download)。从发送设备把媒体播放到本机的接收软件。SmtcEnhanced 读取接收端收到的媒体数据，音频仍由接收软件播放。
+---
 
-默认安装目录为 `%LocalAppData%\Programs\EricSoft\SmtcEnhanced`。程序使用内置的 ADB 客户端和 Android 助手，在当前用户下运行。发布桥接会话后，程序会隐藏对应的 WSA 原生媒体卡片。可用 `--runargs-keep-native-wsa-session` 保留原生卡片。
+SmtcEnhanced 为 Windows 11 的 `Win+A` 快速设置提供统一的自绘媒体卡片。平时用浏览器或播放器听歌、看视频，只要应用将播放信息发布给 Windows，启动 SmtcEnhanced 后就能使用新版卡片。Android 和 AirPlay 扩展还能把其他来源的播放会话接进同一个面板。
 
-按 `Win+A` 打开快速设置，可查看当前来源的曲目、封面、进度和播控。不可用的按钮会置灰。进度条两侧提供快退、快进，下方左右分别显示已播时间和总时长。Windows 和 Android 播放器公开跳转能力时可拖动进度条，AirPlay 进度条用于显示。Android 与 AirPlay 的禁止回控按钮相互独立，按下后会拦截该来源的播放命令，媒体信息继续更新。重启后按启动参数初始化。
+## 卡片功能
 
-| 深色模式 · 嘘月 | 浅色模式 · 左右盲 |
-| --- | --- |
-| ![深色 Win+A 自绘卡片，显示ヨルシカ的《嘘月》与 EP《創作》的封面](docs/quick-settings-usotsuki.png) | ![浅色 Win+A 自绘卡片，显示ヨルシカ的《左右盲》与同名单曲封面](docs/quick-settings-left-right.png) |
+- **查看播放信息**：左侧显示封面，右侧显示曲名、歌手、专辑、已播时间和总时长。卡片跟随 Windows 浅色与深色主题。
+- **直接控制播放**：支持播放、暂停、上下曲、快退和快进。播放器支持定位时可以拖动进度条。支持定位但未提供快退或快进时，相应按钮会跳转 10 秒。不可用的操作会置灰。
+- **在应用间切换**：有多个媒体会话时，用卡片右上角的按钮切换。不同来源共用相同布局。
+- **返回播放窗口**：点击 Windows 或 Android 会话的封面，优先激活已有窗口。找不到对应窗口时，会尝试打开应用在 Windows 注册的入口。
+
+<p align="center">
+<img src=".github/readme_res/quick-settings-usotsuki.png" width="45%" alt="深色 Win+A 自绘卡片，显示ヨルシカ的《嘘月》与 EP《創作》的封面" />
+<img src=".github/readme_res/quick-settings-left-right.png" width="45%" alt="浅色 Win+A 自绘卡片，显示ヨルシカ的《左右盲》与同名单曲封面" />
+</p>
 
 截图使用 Windows SMTC 示例会话，曲目信息和封面取自对应的发行版本。 [《嘘月》](https://music.apple.com/jp/album/%E5%98%98%E6%9C%88/1546186120?i=1546186126) · [《左右盲》](https://music.apple.com/jp/album/%E5%B7%A6%E5%8F%B3%E7%9B%B2/1674468308?i=1674468314)
 
-Windows 或 Android 播放器缺少原生快退或快进、但支持定位时，对应按钮会后退或前进 10 秒。
+## 快速开始
 
-AirPlay 卡片的标题行显示发送设备名和 `AirPlay`。设备没有提供名称时，显示 `SmtcEnhanced · AirPlay`。
+1. 在 **Windows 11 x64** 上，从 [GitHub Releases](https://github.com/EricZhang233/SmtcEnhanced/releases/latest) 下载并运行 `SmtcEnhanced_Setup_<版本>.exe`。
+2. 从开始菜单启动 SmtcEnhanced。程序在后台运行。
+3. 用平时的 Windows 播放器或浏览器播放媒体，按 `Win+A` 打开快速设置。
 
-只要 AirPlay 控制连接仍在，暂停时也保留卡片。发送端拆除或关闭连接后才撤下会话。
+完成这三步即可使用 Windows 媒体卡片。想把 Android 或 AirPlay 播放也接进来，可以按下方说明启用对应扩展。
 
-点击封面会优先激活播放应用已有的窗口。没有找到对应窗口时，SmtcEnhanced 会尝试打开该应用在 Windows 注册的入口。WSA 回控开关独立于此操作。
+## 跨端扩展
 
-应用和快捷方式统一注册为 `SmtcEnhanced`。其他 Windows 应用可通过 `GlobalSystemMediaTransportControlsSession.SourceAppUserModelId` 识别桥接会话。Android 默认为 `SmtcEnhanced.WSA`，回退标识为 `SmtcEnhanced`。AirPlay 为 `SmtcEnhanced.AirPlay`。打开 Android 会话对应的应用可启动 `shell:AppsFolder\SmtcEnhanced`，或调用 `SmtcEnhanced.exe --open-activity`。
+### Android
 
-快速设置集成使用 Windows 的 XAML Diagnostics，跟随系统当前选中的会话。遇到无法识别的系统模板，或同一应用有多个会话且无法确定当前会话时，会回退到系统卡片。
+在 WSA-Next 中开启开发人员模式，允许来自本机的 ADB 连接，然后用 Android 应用播放媒体。卡片显示容器内的应用图标和名称，并标注 `Android`。播放器支持时，可以拖动进度条或点封面返回应用。
 
-升级沿用已登记的安装目录。可在 Windows 设置中卸载，并选择是否保留重连设置。卸载会清除产品的登录自启项，并强制结束安装目录内仍在运行的进程或经确认占用待删除文件的进程。
+### AirPlay
 
-## 登录自启与重连设置
+在电脑上运行 AirPlay 接收软件并安装 [Npcap](https://npcap.com/#download)，然后从发送设备选择电脑上的接收器。音频继续由接收软件播放，SmtcEnhanced 将曲目信息显示在快速设置中。卡片标注 `AirPlay` 并优先显示发送设备名。进度条用于查看进度，回控取决于发送设备的支持。
 
-首次安装默认勾选「登录 Windows 时启动」。可在安装界面取消，静默安装时可用 `--startup` 或 `--no-startup` 指定。升级默认沿用系统中现有的自启状态。
+## 设置与卸载
 
-在安装目录中通过 PowerShell 运行设置命令。每次执行一项，正在运行的桥接实例继续使用它启动时的设置。
+- **登录自启**：首次安装默认勾选「登录 Windows 时启动」，可在安装界面取消。升级沿用原有选择。
+- **升级**：运行新版安装包，会继续使用原安装目录。默认位置为 `%LocalAppData%\Programs\EricSoft\SmtcEnhanced`。
+- **卸载**：在「设置 → 应用 → 已安装的应用」中卸载 SmtcEnhanced，可选择是否保留重连设置。
+
+<details>
+<summary>命令行设置与运行参数</summary>
+
+在安装目录运行以下命令。设置项一次执行一项，启动参数只影响本次运行。静默安装时可用 `--startup` 或 `--no-startup` 指定登录自启。
 
 | 参数 | 作用 |
 | --- | --- |
@@ -52,11 +81,7 @@ AirPlay 卡片的标题行显示发送设备名和 `AirPlay`。设备没有提�
 .\SmtcEnhanced.exe --setting-disconnect-sec= | Out-Default
 ~~~
 
-登录自启以 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 中的 `SmtcEnhanced` 为准。程序正常启动时会修正该项中的 EXE 路径并保留参数。重连间隔保存在 `HKCU\Software\EricSoft\SmtcEnhanced` 的 `DisconnectSeconds` 值中。
-
-## 单次运行参数
-
-以下参数只影响本次运行。可在安装目录运行 `SmtcEnhanced.exe` 并附加所需参数。
+用 `SmtcEnhanced.exe` 启动时还可以附加以下参数。
 
 | 参数 | 作用 |
 | --- | --- |
@@ -73,24 +98,16 @@ AirPlay 卡片的标题行显示发送设备名和 `AirPlay`。设备没有提�
 | `--runargs-verbose` | 同时将诊断信息写入标准错误。 |
 | `--runargs-no-dialogs` | 关闭错误对话框。 |
 
-## 排查
+</details>
 
-- 播放后未出现媒体卡片时，确认 WSA 已运行、开发人员模式已开启，并检查 ADB 授权。WSA 偶尔会漏报原生卡片，桥接可能要等到下一次探测才显示会话。
-- 媒体面板中的控制缺失或无效时，检查 Android 应用是否在其 Media Session 中公开了对应操作。
-- AirPlay 卡片需要接收软件收到支持的明文 RTSP/DMAP 媒体数据。回控取决于发送设备的 DACP 支持。
-- 日志和经 DPAPI 加密的 ADB 密钥放在 `%TEMP%\EricSoft\SmtcEnhanced`。清理缓存后，WSA 可能会要求重新授权 ADB。
+## 常见问题
 
-## 源码与发布
-
-Windows 后台程序位于 `SmtcEnhanced.cs`，AirPlay 后端位于 `AirPlayBackend.cs` 和 `AirPlaySession.cs`，Android 助手位于 `WsaAndroidMedia.java`，安装器配置位于 `installer/installer.yaml`。项目构建时会用 Java 编译器和 D8 生成并嵌入 DEX。构建环境需要 JDK 17 或更新版本，以及包含 Android 35 平台和 Build Tools 36.0.0 的 Android SDK。
-
-应用和安装器版本由 `Version.cs` 统一定义。在 GitHub 发布与版本匹配的小写 `v<版本>` 标签对应的 Release 后，GitHub Actions 构建 Android 助手和 Windows 桥接程序，再上传 x64 Setup。上传成功后，工作流采用 `.releasenote.md` 的第一行作为 Release 标题，其余内容作为正文。
-
-本地构建使用同一个入口。生成 Setup 还需要 PowerShell 7.3 或更新版本、Visual Studio C++ 构建工具和 Windows SDK。
-
-```powershell
-pwsh.exe -NoProfile -File .\installer\build.ps1 -DestinationDirectory .\dist
-```
+- **登录 Windows 后没有自动启动**：在安装目录打开 PowerShell，运行 `./SmtcEnhanced.exe --setting-startup=enable`，为当前用户开启登录自启。
+- **Win+A 没有媒体卡片**：确认 SmtcEnhanced 已启动，并检查播放器是否会向 Windows 提供媒体会话。可以先用另一个播放器或浏览器测试。
+- **有时仍看到系统卡片**：当当前 Windows 模板无法识别，或同一应用的多个会话无法准确区分时，会保留系统卡片。
+- **Android 没出现**：确认 WSA-Next 正在运行，开发人员模式和本机 ADB 授权已开启。WSA 偶尔会延迟报告会话。
+- **AirPlay 有声音，卡片无信息或无法回控**：卡片需要接收端能提供支持的媒体数据，能否回控也取决于发送端。
+- **需要查看日志**：日志位于 `%TEMP%\EricSoft\SmtcEnhanced`。清理该目录后，WSA 可能会要求重新授权 ADB。
 
 ## 许可证
 

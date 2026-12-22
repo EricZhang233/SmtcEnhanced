@@ -111,6 +111,6 @@ SmtcEnhanced 为 Windows 11 控制中心提供统一的自绘媒体卡片。平�
 
 ## 许可证
 
-SmtcEnhanced 采用 [GNU GPL v3.0](LICENSE)，SPDX 标识为 `GPL-3.0-only`。Playhead 采用 [MIT 许可证](LICENSE.Playhead)。安装器源码与许可证位于 [installer](installer)。上游版本为 [EricSoftInstaller v1.0.0](https://github.com/EricZhang233/EricSoftInstaller/tree/8ff650f8fcbe345c71547ad5b26c95340a313953)。
+SmtcEnhanced 采用 [GNU GPL v3.0](LICENSE)，SPDX 标识为 `GPL-3.0-only`。Playhead 采用 [MIT 许可证](LICENSE.Playhead)。安装器源码与许可证位于 [installer](installer)。上游版本为 [EricSoftInstaller v1.0.1](https://github.com/EricZhang233/EricSoftInstaller/tree/8bef39e90cd8dabd56eefe34696010573c5710da)。
 
 Android 桥接使用 [AOSP ADB 协议](https://android.googlesource.com/platform/packages/modules/adb/+/refs/heads/android14-release/protocol.txt)。

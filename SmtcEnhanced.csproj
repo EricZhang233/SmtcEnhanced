@@ -102,13 +102,13 @@ public sealed class PackBridgeResources : Task
       <JavaHome Condition="'$(JavaHome)' == ''">$(JAVA_HOME)</JavaHome>
       <Javac>$(JavaHome)\bin\javac.exe</Javac>
       <Java>$(JavaHome)\bin\java.exe</Java>
-      <AndroidApiJar>$(AndroidSdkDirectory)\platforms\android-35\android.jar</AndroidApiJar>
-      <D8Jar>$(AndroidSdkDirectory)\build-tools\36.0.0\lib\d8.jar</D8Jar>
+      <AndroidApiJar>$(AndroidSdkDirectory)\platforms\android-37.2\android.jar</AndroidApiJar>
+      <D8Jar>$(AndroidSdkDirectory)\build-tools\37.0.0\lib\d8.jar</D8Jar>
       <AndroidIntermediate>$(IntermediateOutputPath)android\</AndroidIntermediate>
       <AndroidHelperDex>$(AndroidIntermediate)WsaAndroidMedia.dex</AndroidHelperDex>
     </PropertyGroup>
     <Error Condition="!Exists('$(Javac)') or !Exists('$(Java)')" Text="Set JAVA_HOME to an installed JDK 17 or newer." />
-    <Error Condition="!Exists('$(AndroidApiJar)') or !Exists('$(D8Jar)')" Text="Set ANDROID_HOME to an Android SDK with platform android-35 and Build Tools 36.0.0." />
+    <Error Condition="!Exists('$(AndroidApiJar)') or !Exists('$(D8Jar)')" Text="Set ANDROID_HOME to an Android SDK with platform android-37.2 and Build Tools 37.0.0." />
   </Target>
 
   <Target Name="BuildAndroidHelper" DependsOnTargets="ResolveAndroidBuildInputs"

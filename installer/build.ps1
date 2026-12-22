@@ -37,7 +37,7 @@ try {
         DestinationPath = Join-Path $destination 'SmtcEnhanced_Setup_{version}.exe'
         VerifyRecovery = $VerifyRecovery
     }
-    & "$PSScriptRoot/bootstrap.ps1" @settings
+    & "$PSScriptRoot/installer.ps1" @settings
 } finally {
     $env:TEMP = $previousTemp
     $env:TMP = $previousTmp

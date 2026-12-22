@@ -6,8 +6,13 @@ param(
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 $destination = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($DestinationDirectory)
-$workspace = [IO.Directory]::CreateTempSubdirectory('SmtcEnhanced-ESI-')
+$scratch = if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { Join-Path $PSScriptRoot '../../.temp/SmtcEnhanced' }
+$scratch = [IO.Directory]::CreateDirectory($scratch).FullName
+$workspace = [IO.Directory]::CreateDirectory((Join-Path $scratch ('esi-' + [guid]::NewGuid().ToString('N'))))
+$previousTemp = $env:TEMP
+$previousTmp = $env:TMP
 try {
+    $env:TEMP = $env:TMP = $workspace.FullName
     $build = Join-Path $workspace.FullName 'build'
     $artifacts = Join-Path $workspace.FullName 'artifacts'
     dotnet build (Join-Path $PSScriptRoot '../SmtcEnhanced.csproj') -c Release --artifacts-path $artifacts --output $build | Out-Host
@@ -27,16 +32,17 @@ try {
         $adapterSource /link runtimeobject.lib ole32.lib oleaut32.lib user32.lib advapi32.lib "/IMPLIB:$build\QuickSettingsCard.lib" | Out-Host
 
     $settings = @{
-        Builder = Join-Path $PSScriptRoot 'build-setup.ps1'
         Config = Join-Path $PSScriptRoot 'installer.yaml'
         PayloadPath = $payload
         DestinationPath = Join-Path $destination 'SmtcEnhanced_Setup_{version}.exe'
         VerifyRecovery = $VerifyRecovery
     }
-    & (Join-Path $PSScriptRoot 'BuildDependentSetup.ps1') @settings
+    & "$PSScriptRoot/bootstrap.ps1" @settings
 } finally {
+    $env:TEMP = $previousTemp
+    $env:TMP = $previousTmp
     $workspace.Refresh()
-    if ($workspace.Exists -and $workspace.Parent.FullName -eq [IO.Path]::GetTempPath().TrimEnd('\') -and
+    if ($workspace.Exists -and $workspace.Parent.FullName -eq $scratch -and
         !($workspace.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
         Remove-Item -LiteralPath $workspace.FullName -Recurse -Force
     }

@@ -13,7 +13,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Remove="installer/**/*.cs" />
     <PackageReference Include="Playhead" Version="[1.0.4]" GeneratePathProperty="true" ExcludeAssets="all" />
     <Reference Include="Playhead" HintPath="$(PkgPlayhead)\lib\net48\Playhead.dll" Private="false" />
     <Reference Include="System.Drawing;System.Numerics;System.Security;System.Web.Extensions;System.Windows.Forms" />

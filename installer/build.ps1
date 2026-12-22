@@ -27,12 +27,13 @@ try {
         $adapterSource /link runtimeobject.lib ole32.lib oleaut32.lib user32.lib advapi32.lib "/IMPLIB:$build\QuickSettingsCard.lib" | Out-Host
 
     $settings = @{
+        Builder = Join-Path $PSScriptRoot 'build-setup.ps1'
         Config = Join-Path $PSScriptRoot 'installer.yaml'
         PayloadPath = $payload
         DestinationPath = Join-Path $destination 'SmtcEnhanced_Setup_{version}.exe'
         VerifyRecovery = $VerifyRecovery
     }
-    & (Join-Path $PSScriptRoot 'build-setup.ps1') @settings
+    & (Join-Path $PSScriptRoot 'BuildDependentSetup.ps1') @settings
 } finally {
     $workspace.Refresh()
     if ($workspace.Exists -and $workspace.Parent.FullName -eq [IO.Path]::GetTempPath().TrimEnd('\') -and

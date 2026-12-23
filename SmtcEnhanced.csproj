@@ -13,14 +13,17 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="YamlDotNet" Version="[18.1.2]" GeneratePathProperty="true" ExcludeAssets="all" />
+    <Reference Include="YamlDotNet" HintPath="$(PkgYamlDotNet)\lib\net47\YamlDotNet.dll" Private="false" />
     <PackageReference Include="Playhead" Version="[1.0.4]" GeneratePathProperty="true" ExcludeAssets="all" />
     <Reference Include="Playhead" HintPath="$(PkgPlayhead)\lib\net48\Playhead.dll" Private="false" />
-    <Reference Include="System.Drawing;System.Numerics;System.Security;System.Web.Extensions;System.Windows.Forms" />
+    <Reference Include="System.Drawing;System.Numerics;System.Security;System.Web.Extensions;System.Windows.Forms;System.Net.Http" />
+    <EmbeddedResource Include="text.yaml" LogicalName="text.yaml" />
     <Reference Include="System.Runtime;System.Runtime.WindowsRuntime;System.Runtime.InteropServices.WindowsRuntime">
       <HintPath>$(FrameworkRuntime)\%(Identity).dll</HintPath>
       <Private>false</Private>
     </Reference>
-    <Reference Include="Windows.Foundation;Windows.Media;Windows.Storage" Condition="'$(UseSystemWinMetadata)' == 'true'">
+    <Reference Include="Windows.Foundation;Windows.Media;Windows.Storage;Windows.UI;Windows.Data" Condition="'$(UseSystemWinMetadata)' == 'true'">
       <HintPath>$(WinMetadata)\%(Identity).winmd</HintPath>
       <Private>false</Private>
     </Reference>
@@ -148,6 +151,7 @@ public sealed class PackBridgeResources : Task
              Value="$(BridgeVersion).0" />
     <ItemGroup>
       <ResourceToPack Include="$(AndroidHelperDex)" ResourceName="WsaAndroidMedia.dex" />
+      <ResourceToPack Include="$(PkgYamlDotNet)\lib\net47\YamlDotNet.dll" ResourceName="YamlDotNet.dll" />
       <ResourceToPack Include="$(PkgPlayhead)\lib\net48\Playhead.dll" ResourceName="Playhead.dll" />
     </ItemGroup>
     <PackBridgeResources Resources="@(ResourceToPack)" Destination="$(PackedResourceDirectory)" />

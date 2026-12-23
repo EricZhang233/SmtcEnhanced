@@ -70,6 +70,12 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
+        AppDomain.CurrentDomain.AssemblyResolve += delegate(object sender, ResolveEventArgs request) {
+            string name = new AssemblyName(request.Name).Name;
+            return name == "Playhead" || name == "YamlDotNet" ? Assembly.Load(ResourceBytes(name + ".dll")) : null;
+        };
+        if (args.Length > 0 && Updates.IsCommand(args[0]))
+            return Updates.Command(args, WriteSettingValue);
         try {
             if (args.Any(arg => arg.StartsWith("--setting", StringComparison.Ordinal))) {
                 Settings = new Options { Verbose = args.Contains(Options.VerboseArgument) };
@@ -95,10 +101,6 @@ internal static class Program
                 try { UpdateStartup(StartupAction.Repair); }
                 catch (Exception error) { Log("Startup shortcut: " + error.Message); }
                 using (var stop = new EventWaitHandle(false, EventResetMode.ManualReset, StopName)) {
-                    AppDomain.CurrentDomain.AssemblyResolve += delegate(object sender, ResolveEventArgs request) {
-                        return new AssemblyName(request.Name).Name == "Playhead" ?
-                            Assembly.Load(ResourceBytes("Playhead.dll")) : null;
-                    };
                     return Run(stop);
                 }
             }
@@ -209,6 +211,7 @@ internal static class Program
                                 received += read;
                             }
                             if (received == command.Length && Encoding.ASCII.GetString(command) == "EXIT") {
+                                UpdateToast.Cleanup();
                                 stop.Set();
                                 return;
                             }
@@ -243,6 +246,7 @@ internal static class Program
             using (var quickSettings = new QuickSettingsIntegration())
             using (var pipe = new AndroidPipe(helper, stop, androidRelay))
             using (var installerStop = new CancellationTokenSource())
+            using (var updates = Updates.Start())
             using (var publisher = new Publisher(window, pipe, androidRelay)) {
                 foreach (var relay in new[] { androidRelay, airPlayRelay }) {
                     if (Settings.NoControl) relay.Reset(); else relay.Set();

@@ -573,7 +573,6 @@ private:
             source_ = source;
             sourceHost_ = winrt::make_weak(element);
             model_ = std::move(model);
-            selectionDeadline_ = std::chrono::steady_clock::now() + 500ms;
             if (auto notifications = source.try_as<xaml::Data::INotifyPropertyChanged>()) {
                 identityChanged_ = notifications.PropertyChanged([weak = weak_from_this()](auto const&, auto const&) noexcept {
                     try {
@@ -613,7 +612,7 @@ private:
 
     bool OwnsCard()
     {
-        return !selectionChanged_ && !sourceId_.empty() && SelectedSource() == sourceId_ && SelectedItem() == selectedItem_
+        return !selectionChanged_ && SelectedSource() == sourceId_ && SelectedItem() == selectedItem_
             && winrt::handle(OpenEventW(SYNCHRONIZE, FALSE, ActiveEvent));
     }
 
@@ -635,36 +634,32 @@ private:
         if (!root.XamlRoot()) return;
         winrt::handle active(OpenEventW(SYNCHRONIZE, FALSE, ActiveEvent));
         if (!active) {
-            if (source_) ResetSource();
+            if (source_ || panel_) ResetSource();
             return;
         }
-        const auto selected = SelectSource(root) ? SelectedSource() : winrt::hstring{};
-        const auto item = selected.empty() ? foundation::IInspectable{nullptr} : SelectedItem();
+        winrt::hstring selected;
+        try { if (SelectSource(root)) selected = SelectedSource(); }
+        catch (winrt::hresult_error const&) { if (source_) ResetSource(); }
+        const auto item = SelectedItem();
         if (selected != sourceId_ || item != selectedItem_) {
             sourceId_ = selected;
             selectedItem_ = item;
             selectionChanged_ = true;
-            selectionDeadline_ = std::chrono::steady_clock::now() + 500ms;
         }
-        if (!manager_) RequestSessionManager(root.Dispatcher());
-        if (sourceId_.empty() || !FindSession()) {
-            session_ = nullptr;
-            if (std::chrono::steady_clock::now() >= selectionDeadline_) {
-                if (!layoutValues_.empty() || panel_) RemoveControls();
-            } else if (model_ && layoutValues_.empty()) {
-                if (auto region = xaml::Media::VisualTreeHelper::GetParent(root).try_as<controls::Grid>();
-                    region && region.Name() == L"MediaTransportControlsRegion")
-                    SetLayout(root, xaml::UIElement::OpacityProperty(), winrt::box_value(0.0));
-            }
-            return;
+        if (!manager_ && !selected.empty()) {
+            try { RequestSessionManager(root.Dispatcher()); }
+            catch (winrt::hresult_error const&) { managerRetryAt_ = std::chrono::steady_clock::now() + 2s; }
         }
+        const bool hadSession = static_cast<bool>(session_);
+        try { FindSession(); } catch (...) { session_ = nullptr; }
+        if (hadSession != static_cast<bool>(session_)) selectionChanged_ = true;
         if (selectionChanged_ && panel_) RemoveControls(false);
         if (!panel_ && !AddControls(root)) {
             RemoveControls();
             return;
         }
         selectionChanged_ = false;
-        UpdateControls();
+        UpdateControls(root);
         if (!mounted_ && panel_.ActualHeight() > 0 && root.Visibility() == xaml::Visibility::Collapsed) {
             auto name = AttachmentName(GetCurrentProcessId()) + L".Card";
             mounted_.attach(CreateEventW(nullptr, TRUE, TRUE, name.c_str()));
@@ -675,11 +670,11 @@ private:
     {
         session_ = nullptr;
         if (auto selected = selectedItem_.try_as<media::GlobalSystemMediaTransportControlsSession>();
-            selected && selected.SourceAppUserModelId() == sourceId_) {
+            selected && (sourceId_.empty() || selected.SourceAppUserModelId() == sourceId_)) {
             session_ = selected;
             return true;
         }
-        if (!manager_) return false;
+        if (!manager_ || sourceId_.empty()) return false;
         // The public API identifies sources at app level. A duplicate app ID
         // without a typed selected session could route commands to another player.
         for (auto const& item : manager_.GetSessions()) {
@@ -739,7 +734,7 @@ private:
     bool AddControls(controls::Grid const& root)
     {
         auto region = xaml::Media::VisualTreeHelper::GetParent(root).try_as<controls::Grid>();
-        if (!region || region.Name() != L"MediaTransportControlsRegion") return false;
+        if (!region) return false;
 
         controls::Grid panel;
         panel.Name(L"SmtcEnhancedQuickSettings");
@@ -778,7 +773,7 @@ private:
         sourceTitle_.VerticalAlignment(xaml::VerticalAlignment::Center);
         if (RelayName())
             SetCardText(sourceTitle_, IsAirPlay() ? L"SmtcEnhanced \u00b7 AirPlay" : L"SmtcEnhanced \u00b7 Android");
-        else
+        else if (!sourceId_.empty())
             SetWindowsIdentity();
         controls::Grid::SetColumn(sourceTitle_, 1);
         header.Children().Append(sourceTitle_);
@@ -988,12 +983,16 @@ private:
             catch (...) {}
         });
         previous_.Click([weak](auto const&, auto const&) noexcept {
-            try { if (auto self = weak.lock(); self && self->OwnsCard() && self->session_) self->session_.TrySkipPreviousAsync(); }
+            try { if (auto self = weak.lock(); self && self->OwnsCard()) {
+                if (self->session_) self->session_.TrySkipPreviousAsync();
+                else self->InvokeSystem(Action::Previous);
+            } }
             catch (...) {}
         });
         play_.Click([weak](auto const&, auto const&) noexcept {
             try {
-                if (auto self = weak.lock(); self && self->OwnsCard() && self->session_) {
+                if (auto self = weak.lock(); self && self->OwnsCard()) {
+                    if (!self->session_) return self->InvokeSystem(Action::Play);
                     auto playback = self->session_.GetPlaybackInfo();
                     auto capabilities = playback ? playback.Controls() : nullptr;
                     if (!capabilities) return;
@@ -1005,7 +1004,10 @@ private:
             } catch (...) {}
         });
         next_.Click([weak](auto const&, auto const&) noexcept {
-            try { if (auto self = weak.lock(); self && self->OwnsCard() && self->session_) self->session_.TrySkipNextAsync(); }
+            try { if (auto self = weak.lock(); self && self->OwnsCard()) {
+                if (self->session_) self->session_.TrySkipNextAsync();
+                else self->InvokeSystem(Action::Next);
+            } }
             catch (...) {}
         });
         nextSession_.Click([weak](auto const&, auto const&) noexcept {
@@ -1225,27 +1227,114 @@ private:
         }
     }
 
-    void UpdateControls()
+    enum class Action { Previous, Play, Next };
+    using NativeButton = controls::Primitives::ButtonBase;
+
+    struct NativeCard {
+        std::map<Action, NativeButton> buttons;
+        winrt::hstring title, artist, app;
+        std::vector<winrt::hstring> lines;
+        xaml::Media::ImageSource artwork{nullptr};
+        bool playing{};
+
+        void Read(xaml::DependencyObject const& node, unsigned depth = 0)
+        {
+            if (!node || depth > 16) return;
+            auto element = node.try_as<xaml::FrameworkElement>();
+            if (depth && element && element.Visibility() == xaml::Visibility::Collapsed) return;
+            std::wstring name = element ? std::wstring(element.Name()) : std::wstring{};
+            CharLowerBuffW(name.data(), static_cast<DWORD>(name.size()));
+            auto has = [&](PCWSTR part) { return name.find(part) != std::wstring::npos; };
+            if (auto button = node.try_as<NativeButton>()) {
+                if (has(L"session") || has(L"switch")) return;
+                if (has(L"previous") || has(L"prevtrack")) buttons.insert_or_assign(Action::Previous, button);
+                else if (has(L"next")) buttons.insert_or_assign(Action::Next, button);
+                else if (has(L"play") || has(L"pause")) {
+                    buttons.insert_or_assign(Action::Play, button);
+                    playing = has(L"pause") && !has(L"play");
+                    if (auto icon = button.Content().try_as<controls::FontIcon>())
+                        playing = icon.Glyph() == IconGlyph(controls::Symbol::Pause);
+                    if (auto icon = button.Content().try_as<controls::SymbolIcon>())
+                        playing = icon.Symbol() == controls::Symbol::Pause;
+                }
+                return;
+            }
+            if (auto block = node.try_as<controls::TextBlock>()) {
+                auto text = block.Text();
+                if (text.empty()) return;
+                if (has(L"source") || has(L"appname")) app = text;
+                else if (has(L"artist") || has(L"subtitle") || has(L"secondary")) artist = text;
+                else if (has(L"title") || has(L"primary")) title = text;
+                else lines.push_back(text);
+                return;
+            }
+            if (auto image = node.try_as<controls::Image>(); image && !has(L"logo") && !has(L"icon"))
+                artwork = image.Source();
+            using Tree = xaml::Media::VisualTreeHelper;
+            const auto count = Tree::GetChildrenCount(node);
+            for (int i = 0; i < count; ++i) Read(Tree::GetChild(node, i), depth + 1);
+        }
+
+        xaml::Input::ICommand Command(Action action) const
+        {
+            auto it = buttons.find(action);
+            if (it == buttons.end() || !it->second.IsEnabled()) return nullptr;
+            auto command = it->second.Command();
+            return command && command.CanExecute(it->second.CommandParameter()) ? command : nullptr;
+        }
+    };
+
+    void InvokeSystem(Action action)
+    {
+        NativeCard card;
+        card.Read(root_.get());
+        if (auto command = card.Command(action))
+            command.Execute(card.buttons.at(action).CommandParameter());
+    }
+
+    void UpdateFromSystem(controls::Grid const& root, bool canControl)
+    {
+        NativeCard card;
+        card.Read(root);
+        for (auto const& line : card.lines) {
+            if (card.title.empty()) card.title = line;
+            else if (card.artist.empty()) card.artist = line;
+        }
+        SetTrackText(title_, card.title);
+        SetTrackText(artist_, card.artist);
+        if (sourceId_.empty() && sourceTitle_.Text() != card.app) SetCardText(sourceTitle_, card.app);
+        if (cover_.ImageSource() != card.artwork) cover_.ImageSource(card.artwork);
+        SetButtonEnabled(previous_, canControl && card.Command(Action::Previous));
+        SetButtonEnabled(play_, canControl && card.Command(Action::Play));
+        SetButtonEnabled(next_, canControl && card.Command(Action::Next));
+        playIcon_.Glyph(IconGlyph(card.playing ? controls::Symbol::Pause : controls::Symbol::Play));
+    }
+
+    void UpdateControls(controls::Grid const& root)
     {
         const auto relayName = RelayName();
         winrt::handle state(relayName ? OpenEventW(SYNCHRONIZE, FALSE, relayName) : nullptr);
         bool canControl = !relayName || (state && WaitForSingleObject(state.get(), 0) == WAIT_OBJECT_0);
-        auto timeline = session_.GetTimelineProperties();
-        auto playback = session_.GetPlaybackInfo();
+        auto timeline = session_ ? session_.GetTimelineProperties() : nullptr;
+        auto playback = session_ ? session_.GetPlaybackInfo() : nullptr;
         auto capabilities = playback ? playback.Controls() : nullptr;
         playing_ = playback && playback.PlaybackStatus() == media::GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing;
-        SetButtonEnabled(previous_, canControl && capabilities && capabilities.IsPreviousEnabled());
-        SetButtonEnabled(next_, canControl && capabilities && capabilities.IsNextEnabled());
-        SetButtonEnabled(play_, canControl && capabilities &&
-            (capabilities.IsPlayPauseToggleEnabled() || (playing_ ? capabilities.IsPauseEnabled() : capabilities.IsPlayEnabled())));
-        playIcon_.Glyph(IconGlyph(playing_ ? controls::Symbol::Pause : controls::Symbol::Play));
+        if (session_) {
+            SetButtonEnabled(previous_, canControl && capabilities && capabilities.IsPreviousEnabled());
+            SetButtonEnabled(next_, canControl && capabilities && capabilities.IsNextEnabled());
+            SetButtonEnabled(play_, canControl && capabilities &&
+                (capabilities.IsPlayPauseToggleEnabled() || (playing_ ? capabilities.IsPauseEnabled() : capabilities.IsPlayEnabled())));
+            playIcon_.Glyph(IconGlyph(playing_ ? controls::Symbol::Pause : controls::Symbol::Play));
+        } else {
+            UpdateFromSystem(root, canControl);
+        }
         bool canSwitchSessions{};
-        model_->get_CanSwitchSessions(&canSwitchSessions);
+        if (model_) model_->get_CanSwitchSessions(&canSwitchSessions);
         nextSession_.Visibility(canSwitchSessions ? xaml::Visibility::Visible : xaml::Visibility::Collapsed);
         auto switchCommand = NextSessionCommand();
         SetButtonEnabled(nextSession_, canSwitchSessions && switchCommand && switchCommand.CanExecute(nullptr));
         auto now = std::chrono::steady_clock::now();
-        if (!readingMetadata_ && now >= metadataAt_) {
+        if (session_ && !readingMetadata_ && now >= metadataAt_) {
             readingMetadata_ = true;
             metadataAt_ = now + 1500ms;
             if (relayName) UpdateIdentity();
@@ -1333,7 +1422,6 @@ private:
     std::chrono::steady_clock::time_point seekAt_;
     std::chrono::steady_clock::time_point managerRetryAt_;
     std::chrono::steady_clock::time_point metadataAt_;
-    std::chrono::steady_clock::time_point selectionDeadline_;
     std::wstring artworkKey_;
     std::vector<uint8_t> appIcon_;
     bool requestingManager_{};

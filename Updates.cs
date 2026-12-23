@@ -65,7 +65,7 @@ internal static class Updates
             if (!Installed()) return null;
             UpdateToast.Register();
             ShowPendingFailure();
-            return new Timer(_ => Run("Check", null, null), null, TimeSpan.FromSeconds(10), TimeSpan.FromHours(1));
+            return new Timer(_ => Run("Check", null, null), null, TimeSpan.FromSeconds(10), TimeSpan.FromHours(6));
         } catch (Exception e) { Program.Log("Update registration: " + e); return null; }
     }
 

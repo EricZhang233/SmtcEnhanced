@@ -4,6 +4,9 @@ Zh-CN:
   Later: 稍后提醒
   Ignore: 忽略此版本
   Failed: 更新未完成，请稍后重试
+  FailureTitle: "{0} 更新失败"
+  SetupFailed: "安装程序已退出，错误码为 {0}。请重试或手动安装。"
+  Retry: 重试
   Help: |
     SmtcEnhanced 更新命令
       --check-update             查询最新正式版和发布标题
@@ -17,6 +20,9 @@ EN:
   Later: Remind me later
   Ignore: Skip this version
   Failed: Update failed. Try again later.
+  FailureTitle: "{0} update failed"
+  SetupFailed: "Setup exited with code {0}. Retry or install the update manually."
+  Retry: Retry
   Help: |
     SmtcEnhanced update commands
       --check-update             Show the latest stable version and release title

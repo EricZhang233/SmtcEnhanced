@@ -246,6 +246,7 @@ internal static class Program
             using (var quickSettings = new QuickSettingsIntegration())
             using (var pipe = new AndroidPipe(helper, stop, androidRelay))
             using (var installerStop = new CancellationTokenSource())
+            using (var updateResult = new EventWaitHandle(false, EventResetMode.AutoReset, Updates.ResultEvent))
             using (var updates = Updates.Start())
             using (var publisher = new Publisher(window, pipe, androidRelay)) {
                 foreach (var relay in new[] { androidRelay, airPlayRelay }) {
@@ -255,6 +256,8 @@ internal static class Program
                     delegate { publisher.Post(context.ExitThread); }, null, Timeout.Infinite, true);
                 var activityHandle = ThreadPool.RegisterWaitForSingleObject(openActivity,
                     delegate { publisher.Post(publisher.OpenActivity); }, null, Timeout.Infinite, false);
+                var resultHandle = ThreadPool.RegisterWaitForSingleObject(updateResult,
+                    delegate { publisher.Post(Updates.ShowPendingFailure); }, null, Timeout.Infinite, false);
                 Thread airPlay = null;
                 var shutdown = ListenForInstallerStop(stop, installerStop.Token);
                 try {
@@ -273,6 +276,7 @@ internal static class Program
                     if (airPlay != null) airPlay.Join();
                     shutdown.GetAwaiter().GetResult();
                     activityHandle.Unregister(null);
+                    resultHandle.Unregister(null);
                     stopHandle.Unregister(null);
                 }
             }

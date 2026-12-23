@@ -100,18 +100,29 @@ internal static class UpdateToast
     internal static void Show(string version, string title)
     {
         string prefix = version + ":";
-        string headline = Text.F("Title", Program.Name, version);
+        Publish(Text.F("Title", Program.Name, version), title, Button(prefix, "Install") +
+            Button(prefix, "Later") + Button(prefix, "Ignore"));
+    }
+
+    internal static void ShowFailure(string version, string detail)
+    {
+        string prefix = version == null ? "" : version + ":";
+        Publish(Text.F("FailureTitle", Program.Name), detail, Button(prefix, "Retry") +
+            (version == null ? "" : Button(prefix, "Later") + Button(prefix, "Ignore")));
+    }
+
+    private static void Publish(string headline, string title, string actions)
+    {
         var xml = new XmlDocument();
         xml.LoadXml("<toast launch=\"dismiss\"><visual><binding template=\"ToastGeneric\"><text>" +
             SecurityElement.Escape(headline) + "</text><text>" + SecurityElement.Escape(title) +
-            "</text></binding></visual><actions>" + Button(prefix, "Install") + Button(prefix, "Later") +
-            Button(prefix, "Ignore") + "</actions></toast>");
+            "</text></binding></visual><actions>" + actions + "</actions></toast>");
         var toast = new ToastNotification(xml) { Tag = "update", Group = "releases",
             ExpirationTime = DateTimeOffset.Now.AddDays(1) };
         toast.Failed += (sender, failure) => Program.Log("Toast failed: " + failure.ErrorCode);
         var notifier = ToastNotificationManager.CreateToastNotifier(Program.AppId);
         notifier.Show(toast);
-        Program.Log("Update notification: " + version);
+        Program.Log("Update notification: " + headline);
     }
 
     private static string Button(string prefix, string key)

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -10,6 +11,7 @@ using System.Threading;
 internal sealed class QuickSettingsIntegration : IDisposable
 {
     private const string AdapterName = "SmtcEnhancedQuickSettings.dll";
+    private const string SharedName = "WsaSmtcQuickSettings.Shared.dll";
     private const int HostNotReady = unchecked((int)0x80070490);
     private readonly Timer timer;
     private EventWaitHandle active;
@@ -53,7 +55,8 @@ internal sealed class QuickSettingsIntegration : IDisposable
             lastFailure = result;
         } catch (Exception error) {
             Program.Log("Quick Settings card: " + error.Message);
-            timer.Dispose();
+            try { timer.Change(Timeout.Infinite, Timeout.Infinite); }
+            catch (ObjectDisposedException) { }
         } finally {
             Interlocked.Exchange(ref attaching, 0);
         }
@@ -68,7 +71,7 @@ internal sealed class QuickSettingsIntegration : IDisposable
         string cache = Path.Combine(Program.Cache, "QuickSettings", digest);
         Directory.CreateDirectory(cache);
         // VolumeMixerExtender identifies its Quick Settings peer by this module name.
-        string shadow = Path.Combine(cache, "WsaSmtcQuickSettings.Shared.dll");
+        string shadow = Path.Combine(cache, SharedName);
         // A loaded ShellHost DLL can remain mapped while the installer upgrades its payload.
         if (!File.Exists(shadow)) {
             string temporary = Path.Combine(cache, Guid.NewGuid().ToString("N") + ".tmp");
@@ -88,9 +91,42 @@ internal sealed class QuickSettingsIntegration : IDisposable
         return Marshal.GetDelegateForFunctionPointer<AttachAdapter>(entry);
     }
 
+    private static void ReleaseShellHost()
+    {
+        int session;
+        using (var current = Process.GetCurrentProcess()) session = current.SessionId;
+        string image = Path.Combine(Environment.SystemDirectory, "ShellHost.exe");
+        string cache = Path.GetFullPath(Path.Combine(Program.Cache, "QuickSettings")) + Path.DirectorySeparatorChar;
+        foreach (var host in Process.GetProcessesByName("ShellHost")) {
+            using (host) {
+                try {
+                    if (host.SessionId != session || host.HasExited ||
+                        !string.Equals(host.MainModule.FileName, image, StringComparison.OrdinalIgnoreCase)) continue;
+                    foreach (ProcessModule loaded in host.Modules) {
+                        if (!string.Equals(loaded.ModuleName, SharedName, StringComparison.OrdinalIgnoreCase) ||
+                            !loaded.FileName.StartsWith(cache, StringComparison.OrdinalIgnoreCase)) continue;
+                        host.Kill();
+                        Program.Log(host.WaitForExit(5000)
+                            ? "Quick Settings card: ShellHost stopped for system restart."
+                            : "Quick Settings card: ShellHost shutdown timed out.");
+                        break;
+                    }
+                } catch (Exception error) {
+                    Program.Log("Quick Settings card cleanup: " + error.Message);
+                }
+            }
+        }
+    }
+
     public void Dispose()
     {
-        timer.Dispose();
-        if (active != null) active.Dispose();
+        using (var drained = new ManualResetEvent(false)) {
+            if (!timer.Dispose(drained)) return;
+            drained.WaitOne();
+        }
+        if (active == null) return;
+        active.Dispose();
+        try { ReleaseShellHost(); }
+        catch (Exception error) { Program.Log("Quick Settings card cleanup: " + error.Message); }
     }
 }
